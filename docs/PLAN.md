@@ -1,0 +1,107 @@
+# Wiki Pulse plan
+
+**Status:** Phase 1 (Trails) · plan approved · next task: 1.1
+
+## Goal
+"See what people around the world are working on right now, one glowing trail at a time."
+
+Live Wikipedia edits appear on a dark map. When one person edits several places, a glowing line joins them, with a sentence such as "Someone is updating lighthouses in Portugal. 10 places in 51 minutes."
+
+The project should show strong Angular, data handling, design and testing.
+
+## Decisions and reasons
+- **Browser only, free APIs, nothing saved.** Free to host, and nothing to run or secure.
+- **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
+- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now.
+- **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots.
+- **Load the last 20 minutes on opening,** with edits and coordinates in one query per language. Without it, the first trail takes nearly 3 minutes.
+- **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
+- **At most 48 API calls in any minute, 3 at a time.** Wikipedia allows browsers 200 a minute, but that limit is new and may change.
+- **Usernames become random IDs as soon as they arrive.** They are never shown, logged or stored, and API replies are not cached by the browser.
+- **In quiet hours, show earlier trails too.** If fewer than 6 trails are lit on opening, load 20 more minutes, once. Those extra trails are dimmed and marked "earlier" for 15 minutes. Most have already faded, so without this rule the extra load would add only about 2.
+- **The app names itself to Wikipedia with the repo address only,** never a name or email. It does this on live calls, not while the page is opening: the header makes the browser ask permission before every call, which slowed loading from 2.0 to 2.8 seconds.
+- **The main branch is `main`.**
+- **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
+- **11 languages:** the 10 Wikipedias with the most human edits, plus Georgian. Ten more languages added only 8% more places.
+
+## Phase 1: Trails
+Branch: `phase-1-trails`
+
+- [ ] **1.1 Linter.** Add angular-eslint and `npm run lint`.
+  - Done: lint, tests and build all pass.
+- [ ] **1.2 Trail logic.** Plain functions that turn placed edits and the current time into trails.
+  - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
+- [ ] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
+  - Done: a test proves no username leaves that one function.
+- [ ] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
+  - Live calls carry the repo address in the `Api-User-Agent` header. The browser's permission requests count towards the 48.
+  - Done: tests prove each limit, and that calls made while opening have no extra header. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
+- [ ] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
+  - Done: tests cover several pages of results, and one language failing without losing the others.
+  - Check by eye: the map fills with dots within a few seconds of opening.
+- [ ] **1.6 Draw trails, simply.** A plain line through each trail's places in time order. Single edits are faint dots. Both disappear after 15 minutes without a new place.
+  - Done: tests cover growing, disappearing, and lines that cross the Pacific the short way.
+  - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
+- [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
+  - Done: an article with coordinates but none in Wikidata gets no dot and joins no trail.
+- [ ] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.
+  - Done: tests prove no gap and no duplicate at the join.
+  - Check by eye: at least one trail grows within 5 minutes.
+- [ ] **1.9 Recover the feed.** Reconnect after drops, server errors and silence, and show live, reconnecting or stale.
+  - When the tab is hidden, pause the feed. On return, reload recent edits and carry on.
+  - Done: tests cover each case. Edits missed during a drop or a pause are recovered, with no duplicates.
+  - Check by eye: turn Wi-Fi off for 20 seconds, then on. Switch to another tab for 2 minutes, then return. Both times the status recovers and the trails are up to date.
+- [ ] **1.10 Quiet hours.** If fewer than 6 trails are lit, load 20 more minutes, once, and show the extra trails dimmed and marked "earlier".
+  - Done: tests cover 5 and 6 trails, loading only once, and "earlier" trails leaving after 15 minutes. One that gets a new place becomes a normal trail.
+  - Check by eye: with a test setting that forces quiet hours, earlier trails look clearly different.
+- [ ] **1.11 Confirm the numbers in the app.** Loading time, requests, download size, trails lit, and memory.
+  - Done: results are written here. A short run is included, plus one command for a 30-minute run.
+
+**Phase 1 is done when** opening the page shows trails within about 5 seconds, they grow live, and it runs for 30 minutes without errors or rising memory.
+
+## Phase 2: Sentences
+- [ ] Fetch place types and countries for trails only
+- [ ] Build sentences from templates, with correct plurals and country names
+- [ ] Live list beside the map: specific sentences first, vague ones last or hidden
+- [ ] Click a sentence to fly to its trail, and highlight the pair
+
+**Done when** every sentence is true and reads naturally. **Check by eye:** read 20 sentences aloud.
+
+## Phase 3: Design
+- [ ] Visual style: colour, type, glow, and a custom map style
+- [ ] Motion for new places, and trails that dim gradually, with a reduced-motion version
+- [ ] Mobile layout, keyboard use, and loading, empty and error states
+
+**Done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
+
+## Phase 4: Globe
+- [ ] Try MapLibre's own globe view before considering another library
+- [ ] Toggle that keeps the same trails and selection
+
+**Done when** switching is smooth on a phone. First thing to drop if time is short.
+
+## Phase 5: Quality
+- [ ] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
+- [ ] Automatic accessibility checks, plus one manual screen reader pass
+- [ ] Performance budget for loading, smoothness and memory
+- [ ] GitHub Actions: lint, tests and build on every push
+
+**Done when** all checks pass on GitHub.
+
+## Phase 6: Release
+- [ ] GitHub Pages
+- [ ] README with a GIF, the main decisions, and known limits
+
+**Done when** a stranger can open the link and understand it in 10 seconds.
+
+## Later
+- Clicking a place to see its name in every language
+- Asking the API for new edits every 20–30 seconds instead of using the feed, to save data on phones
+
+## Known limits
+- The feed is not compressed: about 3 MB a minute while the tab is visible.
+- The quick Wikidata check misses about 4 in 100 valid places.
+- About a third of trails are too small to see without zooming in.
+- Trails follow edits, so one person tidying many articles can look like a journey.
+- Trail numbers come from one evening, in UTC. Quiet hours are not measured yet.
+- OpenFreeMap and Wikimedia are free services with no uptime guarantee.
