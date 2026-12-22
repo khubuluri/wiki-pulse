@@ -1,0 +1,24 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0 1rem;
+}
+
+main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 2fr 1fr;
+  min-height: 0;
+}
+
+.latest {
+  overflow-y: auto;
+  padding: 0 1rem;
+}

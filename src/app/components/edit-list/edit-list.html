@@ -1,0 +1,10 @@
+<ul>
+  @for (edit of edits(); track edit.id) {
+    <li>
+      <time [attr.datetime]="edit.time.toISOString()">{{ edit.time | date: 'HH:mm:ss' }}</time>
+      <a [href]="edit.url" target="_blank" rel="noopener">{{ edit.title }}</a>
+    </li>
+  } @empty {
+    <li>Waiting for edits…</li>
+  }
+</ul>

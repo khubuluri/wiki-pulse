@@ -1,24 +1,28 @@
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { FakeEventSource } from '../testing';
 import { App } from './app';
 
 describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-    })
-      .compileComponents();
+  beforeEach(() => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    // The map needs WebGL, which the test environment does not have.
+    TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
   });
+  afterEach(() => vi.unstubAllGlobals());
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
+  it('shows the connection, the count and the latest edits', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, wiki-pulse');
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('[role=status]')?.textContent).toBe('disconnected');
+
+    FakeEventSource.last.onopen?.();
+    FakeEventSource.last.sendEdit('Tbilisi');
+    await fixture.whenStable();
+
+    expect(page.querySelector('[role=status]')?.textContent).toBe('connected');
+    expect(page.querySelector('header')?.textContent).toContain('Edits received: 1');
+    const link = page.querySelector<HTMLAnchorElement>('app-edit-list a');
+    expect(link?.textContent).toBe('Tbilisi');
   });
 });
