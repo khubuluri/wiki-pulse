@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, input } from '@angular/core';
+import { LANGUAGES } from '../../models/language';
 import { WikiEdit } from '../../models/wiki-edit';
 
 @Component({
@@ -10,4 +11,5 @@ import { WikiEdit } from '../../models/wiki-edit';
 })
 export class EditList {
   readonly edits = input.required<readonly WikiEdit[]>();
+  protected readonly languages = LANGUAGES;
 }

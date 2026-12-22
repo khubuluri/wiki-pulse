@@ -23,7 +23,13 @@ vi.mock('maplibre-gl', () => ({
   setWorkerUrl: vi.fn(),
 }));
 
-const tbilisi: Place = { title: 'Tbilisi', longitude: 44.8, latitude: 41.7 };
+const tbilisi: Place = {
+  id: 'Q994',
+  language: 'en',
+  title: 'Tbilisi',
+  longitude: 44.8,
+  latitude: 41.7,
+};
 
 describe('EditMap', () => {
   let fixture: ComponentFixture<EditMap>;
@@ -50,7 +56,7 @@ describe('EditMap', () => {
       {
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [44.8, 41.7] },
-        properties: { title: 'Tbilisi' },
+        properties: { id: 'Q994' },
       },
     ]);
   });
@@ -59,7 +65,7 @@ describe('EditMap', () => {
     await finishLoading();
     fixture.componentRef.setInput('places', [
       tbilisi,
-      { title: 'Batumi', longitude: 41.6, latitude: 41.6 },
+      { ...tbilisi, id: 'Q25475', title: 'Batumi' },
     ]);
     await fixture.whenStable();
 

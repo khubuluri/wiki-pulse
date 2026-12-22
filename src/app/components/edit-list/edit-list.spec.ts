@@ -21,16 +21,31 @@ describe('EditList', () => {
     expect(page.textContent).toContain('Waiting for edits');
   });
 
-  it('shows each edit with its time and a link to the article, in the given order', async () => {
+  it('shows each edit with its time, language and a link to the article, in the given order', async () => {
     const time = new Date(2026, 11, 22, 9, 5, 7);
     await show([
-      { id: '2', title: 'Batumi', url: 'https://en.wikipedia.org/wiki/Batumi', time },
-      { id: '1', title: 'Tbilisi', url: 'https://en.wikipedia.org/wiki/Tbilisi', time },
+      {
+        id: '2',
+        language: 'ka',
+        title: 'ბათუმი',
+        url: 'https://ka.wikipedia.org/wiki/ბათუმი',
+        time,
+      },
+      {
+        id: '1',
+        language: 'en',
+        title: 'Tbilisi',
+        url: 'https://en.wikipedia.org/wiki/Tbilisi',
+        time,
+      },
     ]);
 
     const links = [...page.querySelectorAll('a')];
-    expect(links.map(({ textContent }) => textContent)).toEqual(['Batumi', 'Tbilisi']);
-    expect(links[0].href).toBe('https://en.wikipedia.org/wiki/Batumi');
+    expect(links.map(({ textContent }) => textContent)).toEqual(['ბათუმი', 'Tbilisi']);
+    expect(links[1].href).toBe('https://en.wikipedia.org/wiki/Tbilisi');
+    expect(links[0].lang).toBe('ka');
+    const languages = [...page.querySelectorAll('.language')];
+    expect(languages.map(({ textContent }) => textContent)).toEqual(['Georgian', 'English']);
     expect(page.querySelector('time')?.textContent).toBe('09:05:07');
     expect(page.textContent).not.toContain('Waiting for edits');
   });

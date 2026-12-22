@@ -1,6 +1,7 @@
-export interface WikiEdit {
+import { Article } from './article';
+
+export interface WikiEdit extends Article {
   readonly id: string;
-  readonly title: string;
   readonly url: string;
   readonly time: Date;
 }

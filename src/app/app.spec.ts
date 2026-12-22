@@ -24,5 +24,6 @@ describe('App', () => {
     expect(page.querySelector('header')?.textContent).toContain('Edits received: 1');
     const link = page.querySelector<HTMLAnchorElement>('app-edit-list a');
     expect(link?.textContent).toBe('Tbilisi');
+    expect(page.querySelector('app-edit-list')?.textContent).toContain('English');
   });
 });

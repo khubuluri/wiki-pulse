@@ -63,10 +63,10 @@ export class EditMap {
 function toFeatures(places: readonly Place[]): FeatureCollection<Point> {
   return {
     type: 'FeatureCollection',
-    features: places.map(({ title, longitude, latitude }) => ({
+    features: places.map(({ id, longitude, latitude }) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [longitude, latitude] },
-      properties: { title },
+      properties: { id },
     })),
   };
 }

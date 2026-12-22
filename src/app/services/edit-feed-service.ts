@@ -7,7 +7,7 @@ import { RecentChange, toHumanArticleEdit } from './recent-change';
 const FEED_URL = 'https://stream.wikimedia.org/v2/stream/recentchange';
 const LATEST_EDITS = 50;
 
-/** Live human edits to English Wikipedia articles. */
+/** Live human edits to Wikipedia articles in the languages we follow. */
 @Injectable({ providedIn: 'root' })
 export class EditFeedService {
   private readonly isConnected = signal(false);

@@ -1,3 +1,4 @@
+import { LanguageCode } from './app/models/language';
 import { RecentChange } from './app/services/recent-change';
 
 export function recentChange(overrides: Partial<RecentChange> = {}): RecentChange {
@@ -21,6 +22,7 @@ export class FakeEventSource {
   onerror?: () => void;
   onmessage?: (event: { data: string }) => void;
   closed = false;
+  private sent = 0;
 
   constructor(readonly url: string) {
     FakeEventSource.last = this;
@@ -30,8 +32,11 @@ export class FakeEventSource {
     this.onmessage?.({ data: JSON.stringify(change) });
   }
 
-  sendEdit(title: string, id = title): void {
-    this.send(recentChange({ title, meta: { id, dt: '2026-12-22T15:00:00Z' } }));
+  sendEdit(title: string, language: LanguageCode = 'en'): void {
+    const id = `event-${this.sent++}`;
+    this.send(
+      recentChange({ title, wiki: `${language}wiki`, meta: { id, dt: '2026-12-22T15:00:00Z' } }),
+    );
   }
 
   close(): void {

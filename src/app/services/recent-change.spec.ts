@@ -2,13 +2,18 @@ import { recentChange } from '../../testing';
 import { toHumanArticleEdit } from './recent-change';
 
 describe('toHumanArticleEdit', () => {
-  it('keeps a human edit to an English Wikipedia article', () => {
+  it('keeps a human edit to a Wikipedia article', () => {
     expect(toHumanArticleEdit(recentChange())).toEqual({
       id: 'event-1',
+      language: 'en',
       title: 'Tbilisi',
       url: 'https://en.wikipedia.org/wiki/Tbilisi',
       time: new Date('2026-12-22T15:00:00Z'),
     });
+  });
+
+  it('knows which language was edited', () => {
+    expect(toHumanArticleEdit(recentChange({ wiki: 'kawiki' }))?.language).toBe('ka');
   });
 
   it('keeps new articles', () => {
@@ -17,7 +22,7 @@ describe('toHumanArticleEdit', () => {
 
   it.each([
     ['bot edits', { bot: true }],
-    ['other languages', { wiki: 'frwiki' }],
+    ['languages we do not follow', { wiki: 'eowiki' }],
     ['other projects', { wiki: 'wikidatawiki' }],
     ['talk pages', { namespace: 1 }],
     ['category changes', { type: 'categorize' }],
