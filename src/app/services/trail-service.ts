@@ -21,6 +21,8 @@ export class TrailService {
     });
   });
 
+  readonly trails = computed(() => findTrails(this.placedEdits()));
+
   /** Every editor's places, including those with too few for a trail yet. */
   readonly groups = computed(() => findTrails(this.placedEdits(), 1));
 }

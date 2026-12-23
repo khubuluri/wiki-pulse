@@ -4,15 +4,15 @@ import { EditMap } from './edit-map';
 
 // MapLibre needs WebGL, which the test environment does not have.
 const mapLibre = vi.hoisted(() => {
-  const source = { setData: vi.fn() };
+  const sources = { dots: { setData: vi.fn() }, lines: { setData: vi.fn() } };
   const map = {
     on: vi.fn(),
     addSource: vi.fn(),
     addLayer: vi.fn(),
-    getSource: vi.fn(() => source),
+    getSource: vi.fn((id: 'dots' | 'lines') => sources[id]),
     remove: vi.fn(),
   };
-  return { source, map };
+  return { sources, map };
 });
 
 vi.mock('maplibre-gl', () => ({
@@ -38,6 +38,7 @@ describe('EditMap', () => {
     vi.clearAllMocks();
     fixture = TestBed.createComponent(EditMap);
     fixture.componentRef.setInput('places', [tbilisi]);
+    fixture.componentRef.setInput('trails', []);
     await fixture.whenStable();
   });
 
@@ -46,19 +47,15 @@ describe('EditMap', () => {
     onLoad();
     await fixture.whenStable();
   };
-  const dots = () => mapLibre.source.setData.mock.lastCall?.[0].features;
+  const drawn = (source: 'dots' | 'lines') =>
+    mapLibre.sources[source].setData.mock.lastCall?.[0].features;
 
   it('draws places found before the map finished loading', async () => {
-    expect(mapLibre.source.setData).not.toHaveBeenCalled();
+    expect(mapLibre.sources.dots.setData).not.toHaveBeenCalled();
     await finishLoading();
 
-    expect(dots()).toEqual([
-      {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [44.8, 41.7] },
-        properties: { id: 'Q994' },
-      },
-    ]);
+    expect(drawn('dots')).toHaveLength(1);
+    expect(drawn('dots')[0].geometry).toEqual({ type: 'Point', coordinates: [44.8, 41.7] });
   });
 
   it('draws new places as they are found', async () => {
@@ -69,7 +66,23 @@ describe('EditMap', () => {
     ]);
     await fixture.whenStable();
 
-    expect(dots()).toHaveLength(2);
+    expect(drawn('dots')).toHaveLength(2);
+  });
+
+  it('makes a line longer when its trail grows', async () => {
+    const stop = (longitude: number) => ({ place: { ...tbilisi, longitude }, time: new Date() });
+    await finishLoading();
+    expect(drawn('lines')).toEqual([]);
+
+    const stops = [stop(1), stop(2), stop(3)];
+    fixture.componentRef.setInput('trails', [{ editor: 'A', stops }]);
+    await fixture.whenStable();
+    expect(drawn('lines')[0].geometry.coordinates).toHaveLength(3);
+
+    fixture.componentRef.setInput('trails', [{ editor: 'A', stops: [...stops, stop(4)] }]);
+    await fixture.whenStable();
+    expect(drawn('lines')).toHaveLength(1);
+    expect(drawn('lines')[0].geometry.coordinates).toHaveLength(4);
   });
 
   it('removes the map when destroyed', () => {

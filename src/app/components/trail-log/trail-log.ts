@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { interval, map } from 'rxjs';
 import { Trail } from '../../models/trail';
+import { trailColor } from '../../services/trail-colors';
 import { TrailService } from '../../services/trail-service';
 import { MAX_GAP_MS, MIN_PLACES, isLit } from '../../services/trails';
 
@@ -15,6 +16,9 @@ import { MAX_GAP_MS, MIN_PLACES, isLit } from '../../services/trails';
 })
 export class TrailLog {
   private readonly trailService = inject(TrailService);
+
+  protected readonly minPlaces = MIN_PLACES;
+  protected readonly color = trailColor;
 
   protected readonly placedEditCount = computed(() => this.trailService.placedEdits().length);
 

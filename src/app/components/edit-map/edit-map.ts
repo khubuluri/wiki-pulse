@@ -9,12 +9,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { FeatureCollection, Point } from 'geojson';
 import { GeoJSONSource, Map as MapLibreMap, getVersion, setWorkerUrl } from 'maplibre-gl';
 import { Place } from '../../models/place';
+import { Trail } from '../../models/trail';
+import { toDots, toLines } from './map-features';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
-const SOURCE_ID = 'edits';
+const DOTS = 'dots';
+const LINES = 'lines';
+const SINGLE_EDIT_COLOR = '#c8ccd4';
 
 // angular.json copies this file from the package. The version keeps browsers from using an old copy.
 setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseURI).href);
@@ -26,9 +29,11 @@ setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseUR
 })
 export class EditMap {
   readonly places = input.required<readonly Place[]>();
+  readonly trails = input.required<readonly Trail[]>();
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
-  private readonly source = signal<GeoJSONSource | undefined>(undefined);
+  /** Set once the map is ready for data. */
+  private readonly map = signal<MapLibreMap | undefined>(undefined);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -43,30 +48,40 @@ export class EditMap {
       destroyRef.onDestroy(() => map.remove());
 
       map.on('load', () => {
-        map.addSource(SOURCE_ID, { type: 'geojson', data: toFeatures([]) });
-        map.addLayer({
-          id: SOURCE_ID,
-          type: 'circle',
-          source: SOURCE_ID,
-          paint: { 'circle-radius': 5, 'circle-color': '#ffb703' },
-        });
-        this.source.set(map.getSource<GeoJSONSource>(SOURCE_ID));
+        addLayers(map);
+        this.map.set(map);
       });
     });
 
     effect(() => {
-      void this.source()?.setData(toFeatures(this.places()));
+      const map = this.map();
+      void map?.getSource<GeoJSONSource>(DOTS)?.setData(toDots(this.places(), this.trails()));
+      void map?.getSource<GeoJSONSource>(LINES)?.setData(toLines(this.trails()));
     });
   }
 }
 
-function toFeatures(places: readonly Place[]): FeatureCollection<Point> {
-  return {
-    type: 'FeatureCollection',
-    features: places.map(({ id, longitude, latitude }) => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [longitude, latitude] },
-      properties: { id },
-    })),
-  };
+function addLayers(map: MapLibreMap): void {
+  map.addSource(LINES, { type: 'geojson', data: toLines([]) });
+  map.addSource(DOTS, { type: 'geojson', data: toDots([], []) });
+
+  map.addLayer({
+    id: LINES,
+    type: 'line',
+    source: LINES,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.8 },
+  });
+  map.addLayer({
+    id: DOTS,
+    type: 'circle',
+    source: DOTS,
+    // Trail places are drawn last, so faint dots never cover them.
+    layout: { 'circle-sort-key': ['case', ['has', 'color'], 1, 0] },
+    paint: {
+      'circle-color': ['case', ['has', 'color'], ['get', 'color'], SINGLE_EDIT_COLOR],
+      'circle-radius': ['case', ['has', 'color'], 4.5, 3],
+      'circle-opacity': ['case', ['has', 'color'], 1, 0.35],
+    },
+  });
 }

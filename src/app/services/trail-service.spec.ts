@@ -56,6 +56,7 @@ describe('TrailService', () => {
 
     expect(service.placedEdits()).toHaveLength(2);
     expect(titles()).toEqual([['Batumi', 'Tbilisi']]);
+    expect(service.trails()).toEqual([]);
   });
 
   it('leaves out edits with a hidden editor', () => {

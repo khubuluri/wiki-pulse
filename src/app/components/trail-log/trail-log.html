@@ -5,6 +5,9 @@
   @for (group of section.groups; track group.editor) {
     <article>
       <h3>
+        @if (group.stops.length >= minPlaces) {
+          <span class="swatch" [style.background]="color(group.editor)"></span>
+        }
         Editor {{ group.editor.slice(0, 4) }}
         <small>disappears in {{ timeLeft(group) | date: 'mm:ss' : 'UTC' }}</small>
       </h3>
