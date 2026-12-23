@@ -21,7 +21,7 @@ import {
 import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
-import { toDots, toLine } from './map-features';
+import { toBounds, toDots, toLine } from './map-features';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const DOTS = 'dots';
@@ -30,6 +30,14 @@ const LINE = 'line';
 const SINGLE_EDIT_COLOR = '#c8ccd4';
 /** How close to a dot, in pixels, counts as pointing at it. */
 const REACH = 6;
+/** What the map shows when it opens, and after a trail is closed. */
+const WORLD: { center: [number, number]; zoom: number } = { center: [0, 20], zoom: 1 };
+/** How long the map takes to fly to a trail and back. */
+const FLIGHT_MS = 3_000;
+/** Space around a trail in pixels, so that its dots stay clear of the edges. */
+const TRAIL_PADDING = 80;
+/** Street level. Without a limit, places close together would fill the screen with one building. */
+const MAX_TRAIL_ZOOM = 14;
 /** How long each trail lights up while nobody touches the map. */
 const HIGHLIGHT_MS = 5_000;
 /** How long after the last touch that starts again. */
@@ -65,8 +73,8 @@ export class EditMap {
 
   /** Looked up each time, so that it grows and disappears along with the trail itself. */
   private readonly highlighted = computed(() => {
-    const editor = this.hovered() ?? this.selected() ?? this.automatic();
-    return this.trails().find((trail) => trail.editor === editor);
+    const find = (editor?: string) => this.trails().find((trail) => trail.editor === editor);
+    return find(this.hovered()) ?? find(this.selected()) ?? find(this.automatic());
   });
 
   constructor() {
@@ -76,8 +84,9 @@ export class EditMap {
       const map = new MapLibreMap({
         container: this.container().nativeElement,
         style: DARK_STYLE_URL,
-        center: [0, 20],
-        zoom: 1,
+        ...WORLD,
+        // Flies even if the system asks for less motion, until the app has its own switch for it.
+        reduceMotion: false,
       });
       destroyRef.onDestroy(() => map.remove());
 
@@ -104,8 +113,25 @@ export class EditMap {
       map.getCanvas().style.cursor = editor ? 'pointer' : '';
     });
     map.on('mouseout', () => this.hovered.set(undefined));
-    // Keeps the trail highlighted, which is also how it works on touch screens.
-    map.on('click', (event) => this.selected.set(this.editorAt(map, event)));
+    // Tapping does the same on touch screens, where there is no pointing.
+    map.on('click', (event) => this.select(map, this.editorAt(map, event)));
+  }
+
+  /** Keeps a trail highlighted and flies to it, or goes back to the world without one. */
+  private select(map: MapLibreMap, editor: string | undefined): void {
+    const wasSelected = this.selected() !== undefined;
+    this.selected.set(editor);
+
+    const trail = this.trails().find((candidate) => candidate.editor === editor);
+    if (trail) {
+      map.fitBounds(toBounds(trail), {
+        padding: TRAIL_PADDING,
+        maxZoom: MAX_TRAIL_ZOOM,
+        duration: FLIGHT_MS,
+      });
+    } else if (wasSelected) {
+      map.flyTo({ ...WORLD, duration: FLIGHT_MS });
+    }
   }
 
   private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {

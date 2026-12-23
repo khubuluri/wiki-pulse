@@ -1,7 +1,7 @@
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
-import { toDots, toLine } from './map-features';
+import { toBounds, toDots, toLine } from './map-features';
 
 const place = (id: string, longitude: number, latitude = 0): Place => ({
   id,
@@ -13,6 +13,18 @@ const place = (id: string, longitude: number, latitude = 0): Place => ({
 const trail = (editor: string, ...places: Place[]): Trail => ({
   editor,
   stops: places.map((each) => ({ place: each, time: new Date('2026-12-23T10:00:00Z') })),
+});
+
+describe('toBounds', () => {
+  it('fits all the places of a trail', () => {
+    const places = [place('Lisbon', -9, 38), place('Oslo', 10, 59), place('Faro', -7, 37)];
+    expect(toBounds(trail('A', ...places))).toEqual([-9, 37, 10, 59]);
+  });
+
+  it('spans the Pacific, not the rest of the world', () => {
+    const places = [place('Tokyo', 140, 35), place('Los Angeles', -118, 34)];
+    expect(toBounds(trail('A', ...places))).toEqual([140, 34, 242, 35]);
+  });
 });
 
 describe('toLine', () => {

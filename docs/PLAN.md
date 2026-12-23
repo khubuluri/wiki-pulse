@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.6e done · next task: 1.6f
+**Status:** Phase 1 (Trails) · 1.6 done · next task: 1.7
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -39,7 +39,7 @@ Branch: `phase-1-trails`
 - [x] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
   - Done: tests cover several pages of results, and one language failing without losing the others.
   - Check by eye: the map fills with dots within a few seconds of opening.
-- [ ] **1.6 Draw trails, simply.** In four steps, each tried by hand before the next.
+- [x] **1.6 Draw trails, simply.** In small steps, each tried by hand before the next.
   - [x] **1.6a Lines.** A plain line through each trail's places in time order, each trail in its own colour. Places outside a trail are faint grey dots.
     - Done: tests cover growing, and lines that cross the Pacific the short way.
     - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
@@ -48,7 +48,7 @@ Branch: `phase-1-trails`
     - Check by eye: if it feels like too much at once, try loading 10 minutes instead of 20.
   - [x] **1.6d One line at a time.** All lines together were a tangle, so the map shows only coloured dots. Pointing at or tapping a dot shows that trail's line, gives its dots a soft glow, and dims the rest.
   - [x] **1.6e Automatic highlight.** While nobody touches the map, one trail lights up for a few seconds, then the next.
-  - [ ] **1.6f Zoom to a trail.** Clicking a trail moves the map smoothly to fit it, so that a small one, such as a few streets in Paris, becomes readable. Clicking an empty part goes back to the world.
+  - [x] **1.6f Zoom to a trail.** Clicking a trail moves the map smoothly to fit it, so that a small one, such as a few streets in Paris, becomes readable. Clicking an empty part goes back to the world.
     - Check by eye: try a tiny trail and one that crosses the world.
   - The temporary side panel stays until Phase 2, where it becomes the list of trails.
 - [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
@@ -79,6 +79,7 @@ Branch: `phase-1-trails`
 ## Phase 3: Design
 - [ ] Visual style: colour, type, glow, and a custom map style
 - [ ] Present long trails better, for example with curved lines
+- [ ] A switch for animations. They are on for everyone until then, so this has to be done before the site is shared. It starts off for visitors whose system asks for less motion
 - [ ] Follow a trail: the line draws itself from place to place while the camera moves along. Short hops glide; long jumps zoom out and back in. Any touch stops it. Reduced motion shows the whole trail at once
 - [ ] Motion: new places appear as small pulses, highlighting fades in softly, and trails that dim gradually, with a reduced-motion version
 - [ ] Mobile layout, keyboard use, and loading, empty and error states

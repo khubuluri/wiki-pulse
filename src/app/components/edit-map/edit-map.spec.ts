@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Map as MapLibreMap } from 'maplibre-gl';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { EditMap } from './edit-map';
@@ -17,6 +18,8 @@ const mapLibre = vi.hoisted(() => {
     getContainer: () => ({ clientWidth: 1000, clientHeight: 1000 }),
     // One degree is ten pixels, with longitude 0 and latitude 0 in the top left corner.
     project: ([longitude, latitude]: number[]) => ({ x: longitude * 10, y: latitude * 10 }),
+    fitBounds: vi.fn(),
+    flyTo: vi.fn(),
     remove: vi.fn(),
   };
   return { sources, map, canvas };
@@ -136,6 +139,31 @@ describe('EditMap', () => {
       expect(line()).toBeUndefined();
     });
 
+    it('flies to a clicked trail, and back to the world when it is closed', async () => {
+      await pointAt(porto);
+      await fire('click');
+      const latitude = tbilisi.latitude;
+      expect(mapLibre.map.fitBounds.mock.calls).toEqual([
+        [[1, latitude, 2, latitude], expect.objectContaining({ duration: 3000, maxZoom: 14 })],
+      ]);
+      expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
+
+      await pointAt();
+      await fire('click');
+      expect(mapLibre.map.flyTo.mock.calls).toEqual([
+        [{ center: [0, 20], zoom: 1, duration: 3000 }],
+      ]);
+    });
+
+    it('does not move the map without a click on a trail', async () => {
+      await pointAt(porto);
+      await pointAt();
+      await fire('click');
+
+      expect(mapLibre.map.fitBounds).not.toHaveBeenCalled();
+      expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
+    });
+
     it('makes the line longer when its trail grows, and removes it with the trail', async () => {
       await pointAt(porto);
       await setTrails(trail('A', porto, lisbon, faro));
@@ -200,6 +228,22 @@ describe('EditMap', () => {
       expect(line()).toEqual([2, 12]);
     });
 
+    it('carries on when a clicked trail has disappeared', async () => {
+      await start([a, b]);
+      await pointAt(a.stops[0].place);
+      await fire('click');
+      fixture.componentRef.setInput('trails', [b]);
+      await wait(5);
+      expect(line()).toEqual([2, 12]);
+    });
+
+    it('never moves the map', async () => {
+      await start([a, b]);
+      await wait(10);
+      expect(mapLibre.map.fitBounds).not.toHaveBeenCalled();
+      expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
+    });
+
     it('skips trails that are too small or off the screen', async () => {
       await start([trail('small', 1, 3), trail('outside', -50, -20), a]);
       expect(line()).toEqual([1, 11]);
@@ -219,6 +263,10 @@ describe('EditMap', () => {
       await wait(5);
       expect(line()).toBeUndefined();
     });
+  });
+
+  it('flies even if the system asks for less motion', () => {
+    expect(vi.mocked(MapLibreMap).mock.lastCall?.[0]).toMatchObject({ reduceMotion: false });
   });
 
   it('removes the map when destroyed', () => {

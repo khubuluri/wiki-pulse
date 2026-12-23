@@ -58,6 +58,19 @@ export function toLine(trail?: Trail): FeatureCollection<LineString, { color: st
   };
 }
 
+/** The smallest area around a trail, as west, south, east and north. */
+export function toBounds({ stops }: Trail): [number, number, number, number] {
+  const path = shortestPath(stops.map(({ place }) => place));
+  const longitudes = path.map(([longitude]) => longitude);
+  const latitudes = path.map(([, latitude]) => latitude);
+  return [
+    Math.min(...longitudes),
+    Math.min(...latitudes),
+    Math.max(...longitudes),
+    Math.max(...latitudes),
+  ];
+}
+
 /**
  * Goes the short way round between places. From Tokyo (140) to Los Angeles (-118) that means
  * continuing east to 242, which the map draws across the Pacific, instead of back over Asia.
