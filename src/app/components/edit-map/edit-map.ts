@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GeoJSONSource,
   Map as MapLibreMap,
@@ -17,6 +18,7 @@ import {
   getVersion,
   setWorkerUrl,
 } from 'maplibre-gl';
+import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { toDots, toLine } from './map-features';
@@ -28,6 +30,12 @@ const LINE = 'line';
 const SINGLE_EDIT_COLOR = '#c8ccd4';
 /** How close to a dot, in pixels, counts as pointing at it. */
 const REACH = 6;
+/** How long each trail lights up while nobody touches the map. */
+const HIGHLIGHT_MS = 5_000;
+/** How long after the last touch that starts again. */
+const IDLE_MS = 10_000;
+/** Trails smaller than this many pixels look like a single dot, so they are skipped. */
+const MIN_SIZE = 30;
 
 // angular.json copies this file from the package. The version keeps browsers from using an old copy.
 setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseURI).href);
@@ -40,6 +48,8 @@ setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseUR
 export class EditMap {
   readonly places = input.required<readonly Place[]>();
   readonly trails = input.required<readonly Trail[]>();
+  /** Lights up one trail after another while nobody touches the map. */
+  readonly autoHighlight = input(false);
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
   /** Set once the map is ready for data. */
@@ -48,10 +58,14 @@ export class EditMap {
   /** The editors of the trails being pointed at, and last clicked or tapped. */
   private readonly hovered = signal<string | undefined>(undefined);
   private readonly selected = signal<string | undefined>(undefined);
+  /** The editor of the trail that lights up by itself. */
+  private readonly automatic = signal<string | undefined>(undefined);
+  /** Remembered so that it carries on from there after a touch. */
+  private lastAutomatic: string | undefined;
 
   /** Looked up each time, so that it grows and disappears along with the trail itself. */
   private readonly highlighted = computed(() => {
-    const editor = this.hovered() ?? this.selected();
+    const editor = this.hovered() ?? this.selected() ?? this.automatic();
     return this.trails().find((trail) => trail.editor === editor);
   });
 
@@ -70,6 +84,7 @@ export class EditMap {
       map.on('load', () => {
         addLayers(map);
         this.followPointer(map);
+        this.highlightWhenIdle(map, destroyRef);
         this.map.set(map);
       });
     });
@@ -93,6 +108,33 @@ export class EditMap {
     map.on('click', (event) => this.selected.set(this.editorAt(map, event)));
   }
 
+  private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {
+    const element = this.container().nativeElement;
+    const touches = ['mousemove', 'mousedown', 'touchstart', 'wheel', 'keydown'];
+
+    merge(...touches.map((name) => fromEvent(element, name, { passive: true })))
+      .pipe(
+        mapTo(() => IDLE_MS),
+        startWith(0),
+        // Every touch clears the highlight and starts the wait again.
+        switchMap((wait) => {
+          this.automatic.set(undefined);
+          return timer(wait, HIGHLIGHT_MS);
+        }),
+        takeUntilDestroyed(destroyRef),
+      )
+      .subscribe(() => this.automatic.set(this.nextToHighlight(map)));
+  }
+
+  private nextToHighlight(map: MapLibreMap): string | undefined {
+    if (!this.autoHighlight()) return undefined;
+
+    const candidates = this.trails().filter((trail) => isVisible(trail, map));
+    const current = candidates.findIndex(({ editor }) => editor === this.lastAutomatic);
+    this.lastAutomatic = candidates[(current + 1) % candidates.length]?.editor;
+    return this.lastAutomatic;
+  }
+
   private editorAt(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): string | undefined {
     const [dot] = map.queryRenderedFeatures(
       [
@@ -107,6 +149,17 @@ export class EditMap {
       .filter(({ stops }) => stops.some(({ place }) => place.id === placeId))
       .at(-1)?.editor;
   }
+}
+
+/** Whether enough of the trail is on screen, and large enough, to look like a trail. */
+function isVisible({ stops }: Trail, map: MapLibreMap): boolean {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const points = stops
+    .map(({ place }) => map.project([place.longitude, place.latitude]))
+    .filter(({ x, y }) => x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight);
+  const size = (values: number[]) => Math.max(...values) - Math.min(...values);
+
+  return Math.max(size(points.map(({ x }) => x)), size(points.map(({ y }) => y))) >= MIN_SIZE;
 }
 
 function addLayers(map: MapLibreMap): void {

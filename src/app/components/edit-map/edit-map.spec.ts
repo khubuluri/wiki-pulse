@@ -14,6 +14,9 @@ const mapLibre = vi.hoisted(() => {
     getSource: vi.fn((id: 'dots' | 'line') => sources[id]),
     queryRenderedFeatures: vi.fn((): unknown[] => []),
     getCanvas: () => canvas,
+    getContainer: () => ({ clientWidth: 1000, clientHeight: 1000 }),
+    // One degree is ten pixels, with longitude 0 and latitude 0 in the top left corner.
+    project: ([longitude, latitude]: number[]) => ({ x: longitude * 10, y: latitude * 10 }),
     remove: vi.fn(),
   };
   return { sources, map, canvas };
@@ -139,6 +142,81 @@ describe('EditMap', () => {
       expect(line()).toEqual([1, 2, 3]);
 
       await setTrails(trail('B', faro, sagres));
+      expect(line()).toBeUndefined();
+    });
+  });
+
+  describe('highlighting by itself', () => {
+    const trail = (editor: string, ...longitudes: number[]): Trail => ({
+      editor,
+      stops: longitudes.map((longitude) => ({
+        place: { ...tbilisi, id: `${editor}${longitude}`, longitude },
+        time: new Date(),
+      })),
+    });
+    const wait = async (seconds: number) => {
+      vi.advanceTimersByTime(seconds * 1000);
+      await fixture.whenStable();
+    };
+    const touch = async () => {
+      const container = (fixture.nativeElement as HTMLElement).querySelector('.map')!;
+      container.dispatchEvent(new Event('mousemove'));
+      await fixture.whenStable();
+    };
+    const line = () =>
+      drawn('line')[0]?.geometry.coordinates.map(([longitude]: number[]) => longitude);
+    const start = async (trails: Trail[], autoHighlight = true) => {
+      fixture.componentRef.setInput('trails', trails);
+      fixture.componentRef.setInput('autoHighlight', autoHighlight);
+      await finishLoading();
+      await wait(0);
+    };
+
+    // RxJS timers use intervals. Angular's own timers have to stay real.
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    const [a, b, c] = [trail('A', 1, 11), trail('B', 2, 12), trail('C', 3, 13)];
+
+    it('lights up one trail after another, and starts over at the end', async () => {
+      await start([a, b]);
+      expect(line()).toEqual([1, 11]);
+      await wait(5);
+      expect(line()).toEqual([2, 12]);
+      await wait(5);
+      expect(line()).toEqual([1, 11]);
+    });
+
+    it('stops when the map is touched, and carries on ten seconds later', async () => {
+      await start([a, b, c]);
+      await touch();
+      expect(line()).toBeUndefined();
+
+      await wait(9);
+      await touch();
+      await wait(9);
+      expect(line()).toBeUndefined();
+      await wait(1);
+      expect(line()).toEqual([2, 12]);
+    });
+
+    it('skips trails that are too small or off the screen', async () => {
+      await start([trail('small', 1, 3), trail('outside', -50, -20), a]);
+      expect(line()).toEqual([1, 11]);
+      await wait(5);
+      expect(line()).toEqual([1, 11]);
+    });
+
+    it('does nothing until it is switched on, or without trails', async () => {
+      await start([a], false);
+      expect(line()).toBeUndefined();
+
+      fixture.componentRef.setInput('autoHighlight', true);
+      await wait(5);
+      expect(line()).toEqual([1, 11]);
+
+      fixture.componentRef.setInput('trails', []);
+      await wait(5);
       expect(line()).toBeUndefined();
     });
   });

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { LanguageCode } from './app/models/language';
 import { Place } from './app/models/place';
 import { WikiEdit } from './app/models/wiki-edit';
@@ -34,7 +34,8 @@ export function fakeRecentEdits() {
 /** Stands in for the reveal of the loaded edits. Live from the start, unless a test says otherwise. */
 export function fakePlayback() {
   const playhead = signal<Date | null>(null);
-  return { playhead, provider: { provide: PlaybackService, useValue: { playhead } } };
+  const isLive = computed(() => playhead() === null);
+  return { playhead, provider: { provide: PlaybackService, useValue: { playhead, isLive } } };
 }
 
 /** Stands in for the browser's EventSource. */

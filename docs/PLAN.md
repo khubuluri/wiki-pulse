@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.6d done · next task: 1.6e
+**Status:** Phase 1 (Trails) · 1.6e done · next task: 1.6f
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -47,7 +47,9 @@ Branch: `phase-1-trails`
   - [x] **1.6c Reveal.** Loaded edits play in order over about 10 seconds, labelled "Last 20 minutes", then "Live".
     - Check by eye: if it feels like too much at once, try loading 10 minutes instead of 20.
   - [x] **1.6d One line at a time.** All lines together were a tangle, so the map shows only coloured dots. Pointing at or tapping a dot shows that trail's line, gives its dots a soft glow, and dims the rest.
-  - [ ] **1.6e Automatic highlight.** While nobody touches the map, one trail lights up for a few seconds, then the next.
+  - [x] **1.6e Automatic highlight.** While nobody touches the map, one trail lights up for a few seconds, then the next.
+  - [ ] **1.6f Zoom to a trail.** Clicking a trail moves the map smoothly to fit it, so that a small one, such as a few streets in Paris, becomes readable. Clicking an empty part goes back to the world.
+    - Check by eye: try a tiny trail and one that crosses the world.
   - The temporary side panel stays until Phase 2, where it becomes the list of trails.
 - [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
   - Done: an article with coordinates but none in Wikidata gets no dot and joins no trail.
@@ -77,7 +79,7 @@ Branch: `phase-1-trails`
 ## Phase 3: Design
 - [ ] Visual style: colour, type, glow, and a custom map style
 - [ ] Present long trails better, for example with curved lines
-- [ ] Draw a trail's route step by step, from place to place, when it is picked from the list
+- [ ] Follow a trail: the line draws itself from place to place while the camera moves along. Short hops glide; long jumps zoom out and back in. Any touch stops it. Reduced motion shows the whole trail at once
 - [ ] Motion: new places appear as small pulses, highlighting fades in softly, and trails that dim gradually, with a reduced-motion version
 - [ ] Mobile layout, keyboard use, and loading, empty and error states
 

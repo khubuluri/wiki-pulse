@@ -17,7 +17,11 @@
       }
     </p>
     @defer (on immediate) {
-      <app-edit-map [places]="trails.places()" [trails]="trails.trails()" />
+      <app-edit-map
+        [places]="trails.places()"
+        [trails]="trails.trails()"
+        [autoHighlight]="playback.isLive()"
+      />
     }
   </section>
   <section class="panel" aria-label="Trails">
