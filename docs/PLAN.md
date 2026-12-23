@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · plan approved · next task: 1.1
+**Status:** Phase 1 (Trails) · 1.1 done · next task: 1.2
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -27,7 +27,7 @@ The project should show strong Angular, data handling, design and testing.
 ## Phase 1: Trails
 Branch: `phase-1-trails`
 
-- [ ] **1.1 Linter.** Add angular-eslint and `npm run lint`.
+- [x] **1.1 Linter.** Add angular-eslint and `npm run lint`.
   - Done: lint, tests and build all pass.
 - [ ] **1.2 Trail logic.** Plain functions that turn placed edits and the current time into trails.
   - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
