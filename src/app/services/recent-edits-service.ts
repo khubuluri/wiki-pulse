@@ -8,7 +8,7 @@ import { WikiEdit } from '../models/wiki-edit';
 import { RecentChangesResponse, toEdits, toPlaces } from './wikipedia-api';
 import { WikipediaClient } from './wikipedia-client';
 
-const LOAD_MINUTES = 20;
+export const LOAD_MINUTES = 20;
 /** 20 minutes of English takes two or three pages. This stops a wrong clock from loading hours. */
 const MAX_PAGES = 5;
 

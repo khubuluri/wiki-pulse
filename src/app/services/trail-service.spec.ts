@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource, fakeRecentEdits, recentChange } from '../../testing';
+import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '../../testing';
 import { TrailService } from './trail-service';
 
 /** Long enough for new titles to be sent to Wikipedia. */
@@ -11,13 +11,15 @@ describe('TrailService', () => {
   let http: HttpTestingController;
   let source: FakeEventSource;
   let recent: ReturnType<typeof fakeRecentEdits>;
+  let playback: ReturnType<typeof fakePlayback>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('EventSource', FakeEventSource);
     recent = fakeRecentEdits();
+    playback = fakePlayback();
     TestBed.configureTestingModule({
-      providers: [provideHttpClientTesting(), recent.provider],
+      providers: [provideHttpClientTesting(), recent.provider, playback.provider],
     });
     service = TestBed.inject(TrailService);
     http = TestBed.inject(HttpTestingController);
@@ -123,6 +125,16 @@ describe('TrailService', () => {
       load(...trail, { at: 35.1, id: 'Kyoto', editor: 'B' });
       expect(service.trails()).toEqual([]);
       expect(placeIds()).toEqual(['Kyoto']);
+    });
+
+    it('hides edits that have not been played yet', () => {
+      load(...trail);
+      playback.playhead.set(new Date(START + 10 * 60_000));
+      expect(placeIds()).toEqual(['Porto', 'Lisbon']);
+      expect(service.trails()).toEqual([]);
+
+      playback.playhead.set(new Date(START + 20 * 60_000));
+      expect(service.trails()).toHaveLength(1);
     });
 
     it("ignores the visitor's clock, which may be wrong", () => {

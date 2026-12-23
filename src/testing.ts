@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { LanguageCode } from './app/models/language';
 import { Place } from './app/models/place';
 import { WikiEdit } from './app/models/wiki-edit';
+import { PlaybackService } from './app/services/playback-service';
 import { RecentChange } from './app/services/recent-change';
 import { RecentEditsService } from './app/services/recent-edits-service';
 
@@ -28,6 +29,12 @@ export function fakeRecentEdits() {
   const articleKeys = signal<ReadonlySet<string>>(new Set());
   const provider = { provide: RecentEditsService, useValue: { edits, places, articleKeys } };
   return { edits, places, articleKeys, provider };
+}
+
+/** Stands in for the reveal of the loaded edits. Live from the start, unless a test says otherwise. */
+export function fakePlayback() {
+  const playhead = signal<Date | null>(null);
+  return { playhead, provider: { provide: PlaybackService, useValue: { playhead } } };
 }
 
 /** Stands in for the browser's EventSource. */

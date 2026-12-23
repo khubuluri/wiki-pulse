@@ -4,15 +4,22 @@ import { Place } from '../models/place';
 import { PlacedEdit } from '../models/trail';
 import { CoordinatesService } from './coordinates-service';
 import { EditsService } from './edits-service';
+import { PlaybackService } from './playback-service';
 import { MAX_GAP_MS, findTrails, isLit } from './trails';
 
 /** Joins edits with the places they are about, and finds what is happening now. */
 @Injectable({ providedIn: 'root' })
 export class TrailService {
-  private readonly edits = inject(EditsService).all;
+  private readonly allEdits = inject(EditsService).all;
+  private readonly playhead = inject(PlaybackService).playhead;
   private readonly placeByArticle = inject(CoordinatesService).placeByArticle;
 
-  /** The time of the newest edit. Unlike the visitor's own clock, it is never wrong. */
+  private readonly edits = computed(() => {
+    const playhead = this.playhead();
+    return playhead ? this.allEdits().filter(({ time }) => time <= playhead) : this.allEdits();
+  });
+
+  /** The time of the newest edit shown. Unlike the visitor's own clock, it is never wrong. */
   readonly now = computed(
     () => new Date(this.edits().reduce((newest, { time }) => Math.max(newest, time.getTime()), 0)),
   );

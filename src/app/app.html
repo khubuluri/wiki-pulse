@@ -5,7 +5,17 @@
 </header>
 
 <main>
-  <section aria-label="Map of edited articles">
+  <section class="map" aria-label="Map of edited articles">
+    <p class="moment">
+      @if (playback.playhead(); as playhead) {
+        Last 20 minutes
+        @if (trails.now().getTime() > 0) {
+          · {{ playhead | date: 'HH:mm' }}
+        }
+      } @else {
+        Live
+      }
+    </p>
     @defer (on immediate) {
       <app-edit-map [places]="trails.places()" [trails]="trails.trails()" />
     }
