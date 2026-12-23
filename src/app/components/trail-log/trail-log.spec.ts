@@ -16,19 +16,18 @@ const group = (editor: string, ...minutesAgo: number[]): Trail => ({
 
 describe('TrailLog', () => {
   let fixture: ComponentFixture<TrailLog>;
+  const now = signal(new Date(NOW));
 
   beforeEach(() => {
-    vi.useFakeTimers({ now: NOW });
+    now.set(new Date(NOW));
     const groups = [group('aaaa-1', 9, 8, 5), group('bbbb-2', 4, 1), group('cccc-3', 16)];
-    const trailService = { groups: signal(groups), placedEdits: signal([]) };
+    const trailService = { groups: signal(groups), placedEdits: signal([]), now };
     TestBed.configureTestingModule({
       providers: [{ provide: TrailService, useValue: trailService }],
     });
     fixture = TestBed.createComponent(TrailLog);
     fixture.detectChanges();
   });
-
-  afterEach(() => vi.useRealTimers());
 
   const textOf = (selector: string) =>
     [...(fixture.nativeElement as HTMLElement).querySelectorAll(selector)].map((element) =>
@@ -43,11 +42,11 @@ describe('TrailLog', () => {
   it('counts down until a trail disappears', () => {
     expect(textOf('h3')[0]).toBe('Editor aaaa disappears in 10:00');
 
-    vi.advanceTimersByTime(60_000);
+    now.set(new Date(NOW + 60_000));
     fixture.detectChanges();
     expect(textOf('h3')[0]).toBe('Editor aaaa disappears in 09:00');
 
-    vi.advanceTimersByTime(9 * 60_000 + 1_000);
+    now.set(new Date(NOW + 10 * 60_000 + 1_000));
     fixture.detectChanges();
     expect(textOf('h2')[0]).toBe('Trails (0)');
   });

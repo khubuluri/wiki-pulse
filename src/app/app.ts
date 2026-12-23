@@ -1,5 +1,4 @@
 import { Component, inject } from '@angular/core';
-import { CoordinatesService } from './services/coordinates-service';
 import { EditFeedService } from './services/edit-feed-service';
 import { EditsService } from './services/edits-service';
 import { TrailService } from './services/trail-service';
@@ -16,6 +15,5 @@ import { TrailLog } from './components/trail-log/trail-log';
 export class App {
   protected readonly connected = inject(EditFeedService).connected;
   protected readonly edits = inject(EditsService);
-  protected readonly places = inject(CoordinatesService).places;
-  protected readonly trails = inject(TrailService).trails;
+  protected readonly trails = inject(TrailService);
 }

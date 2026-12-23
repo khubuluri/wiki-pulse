@@ -38,6 +38,7 @@ describe('CoordinatesService', () => {
     vi.restoreAllMocks();
   });
 
+  const places = () => [...service.placeByArticle().values()];
   const lookupsAfter = (ms: number) => {
     vi.advanceTimersByTime(ms);
     return http.match(() => true);
@@ -97,16 +98,15 @@ describe('CoordinatesService', () => {
   });
 
   describe('places', () => {
-    it('shows one place when two languages edit it', () => {
+    it('knows that articles in two languages are about one place', () => {
       source.sendEdit('Tbilisi', 'en');
       source.sendEdit('თბილისი', 'ka');
       const [english, georgian] = lookupsAfter(BATCH_WINDOW_MS);
       english.flush({ query: { pages: [page('Tbilisi', 'Q994')] } });
       georgian.flush({ query: { pages: [page('თბილისი', 'Q994')] } });
 
-      expect(service.places()).toEqual([
-        { id: 'Q994', language: 'en', title: 'Tbilisi', longitude: 44.8, latitude: 41.7 },
-      ]);
+      expect([...service.placeByArticle().keys()]).toEqual(['en:Tbilisi', 'ka:თბილისი']);
+      expect(places().map(({ id }) => id)).toEqual(['Q994', 'Q994']);
     });
 
     it('includes loaded places, and does not look up loaded articles again', () => {
@@ -126,7 +126,7 @@ describe('CoordinatesService', () => {
       const lookup = nextLookup();
       expect(titlesIn(lookup)).toEqual(['Batumi']);
       lookup.flush(EMPTY_RESPONSE);
-      expect(service.places()).toEqual([tbilisi]);
+      expect(places()).toEqual([tbilisi]);
     });
 
     it('keeps same-named places in two languages apart when they are not matched', () => {
@@ -135,7 +135,7 @@ describe('CoordinatesService', () => {
       const lookups = lookupsAfter(BATCH_WINDOW_MS);
       lookups.forEach((lookup) => lookup.flush({ query: { pages: [page('Springfield')] } }));
 
-      expect(service.places().map(({ id }) => id)).toEqual(['en:Springfield', 'de:Springfield']);
+      expect(places().map(({ id }) => id)).toEqual(['en:Springfield', 'de:Springfield']);
     });
   });
 

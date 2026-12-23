@@ -10,12 +10,14 @@ describe('TrailService', () => {
   let service: TrailService;
   let http: HttpTestingController;
   let source: FakeEventSource;
+  let recent: ReturnType<typeof fakeRecentEdits>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('EventSource', FakeEventSource);
+    recent = fakeRecentEdits();
     TestBed.configureTestingModule({
-      providers: [provideHttpClientTesting(), fakeRecentEdits().provider],
+      providers: [provideHttpClientTesting(), recent.provider],
     });
     service = TestBed.inject(TrailService);
     http = TestBed.inject(HttpTestingController);
@@ -86,5 +88,59 @@ describe('TrailService', () => {
     expect(service.placedEdits()).toHaveLength(2);
     expect(titles()).toHaveLength(1);
     expect(titles()[0]).toHaveLength(1);
+  });
+
+  describe('what is on the map', () => {
+    const START = Date.parse('2026-12-23T10:00:00Z');
+    /** Loads edits to places, each at this many minutes after the start. */
+    const load = (
+      ...edits: { at: number; id: string; title?: string; editor?: string | null }[]
+    ) => {
+      const articles = edits.map(({ id, title = id }) => ({ id, language: 'en', title }) as const);
+      recent.places.set(articles.map((each) => ({ ...each, longitude: 0, latitude: 0 })));
+      recent.edits.set(
+        edits.map(({ at, editor = 'A' }, i) => ({
+          ...articles[i],
+          id: `en:${i}`,
+          editor,
+          url: '',
+          time: new Date(START + at * 60_000),
+        })),
+      );
+    };
+    const placeIds = () => service.places().map(({ id }) => id);
+    const trail = [
+      { at: 0, id: 'Porto' },
+      { at: 10, id: 'Lisbon' },
+      { at: 20, id: 'Faro' },
+    ];
+
+    it('keeps a whole trail until 15 minutes after its last new place', () => {
+      load(...trail, { at: 35, id: 'Kyoto', editor: 'B' });
+      expect(service.trails()).toHaveLength(1);
+      expect(placeIds()).toEqual(['Porto', 'Lisbon', 'Faro', 'Kyoto']);
+
+      load(...trail, { at: 35.1, id: 'Kyoto', editor: 'B' });
+      expect(service.trails()).toEqual([]);
+      expect(placeIds()).toEqual(['Kyoto']);
+    });
+
+    it("ignores the visitor's clock, which may be wrong", () => {
+      vi.setSystemTime(new Date('2031-01-01T00:00:00Z'));
+      load(...trail);
+      expect(service.trails()).toHaveLength(1);
+      expect(service.now()).toEqual(new Date(START + 20 * 60_000));
+    });
+
+    it('shows a place once, even when articles in two languages are about it', () => {
+      load({ at: 0, id: 'Q994', title: 'Tbilisi' }, { at: 1, id: 'Q994', title: 'Tiflis' });
+      expect(placeIds()).toEqual(['Q994']);
+    });
+
+    it('shows places edited by someone hidden, but never as a trail', () => {
+      load(...trail.map((edit) => ({ ...edit, at: edit.at / 10, editor: null })));
+      expect(placeIds()).toEqual(['Porto', 'Lisbon', 'Faro']);
+      expect(service.trails()).toEqual([]);
+    });
   });
 });

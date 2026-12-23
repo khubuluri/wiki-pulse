@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.6a done · next task: 1.6b
+**Status:** Phase 1 (Trails) · 1.6b done · next task: 1.6c
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -43,7 +43,7 @@ Branch: `phase-1-trails`
   - [x] **1.6a Lines.** A plain line through each trail's places in time order, each trail in its own colour. Places outside a trail are faint grey dots.
     - Done: tests cover growing, and lines that cross the Pacific the short way.
     - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
-  - [ ] **1.6b Disappearing.** Trails and dots leave the map after 15 minutes without a new place, measured from the newest edit, so a visitor's wrong clock does not matter.
+  - [x] **1.6b Disappearing.** Trails and dots leave the map after 15 minutes without a new place, measured from the newest edit, so a visitor's wrong clock does not matter.
   - [ ] **1.6c Reveal.** Loaded edits play in order over about 10 seconds, labelled "Last 20 minutes", then "Live".
     - Check by eye: if it feels like too much at once, try loading 10 minutes instead of 20.
   - [ ] **1.6d Clean up.** Remove the temporary side panel.

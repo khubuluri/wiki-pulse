@@ -7,7 +7,7 @@
 <main>
   <section aria-label="Map of edited articles">
     @defer (on immediate) {
-      <app-edit-map [places]="places()" [trails]="trails()" />
+      <app-edit-map [places]="trails.places()" [trails]="trails.trails()" />
     }
   </section>
   <section class="panel" aria-label="Trails">

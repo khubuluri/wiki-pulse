@@ -1,7 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { interval, map } from 'rxjs';
 import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
 import { TrailService } from '../../services/trail-service';
@@ -22,9 +20,7 @@ export class TrailLog {
 
   protected readonly placedEditCount = computed(() => this.trailService.placedEdits().length);
 
-  private readonly now = toSignal(interval(1_000).pipe(map(() => new Date())), {
-    initialValue: new Date(),
-  });
+  private readonly now = this.trailService.now;
 
   private readonly lit = computed(() =>
     this.trailService

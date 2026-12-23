@@ -53,9 +53,6 @@ export class CoordinatesService {
   /** The place each article is about, by article key. Articles without a place are left out. */
   readonly placeByArticle = computed(() => addPlaces(this.lookedUp(), this.recent.places()));
 
-  /** One entry per place, however many languages edit it. */
-  readonly places = computed(() => uniquePlaces(this.placeByArticle()));
-
   private isNew(article: Article): boolean {
     const key = articleKey(article);
     if (this.seen.has(key)) return false;
@@ -103,12 +100,4 @@ function addPlaces(
 ): ReadonlyMap<string, Place> {
   if (found.length === 0) return known;
   return new Map([...known, ...found.map((place) => [articleKey(place), place] as const)]);
-}
-
-function uniquePlaces(placeByArticle: ReadonlyMap<string, Place>): readonly Place[] {
-  const byId = new Map<string, Place>();
-  for (const place of placeByArticle.values()) {
-    if (!byId.has(place.id)) byId.set(place.id, place);
-  }
-  return [...byId.values()];
 }
