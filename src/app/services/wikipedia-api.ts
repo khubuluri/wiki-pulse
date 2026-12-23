@@ -27,6 +27,8 @@ export interface CoordinatesResponse extends ApiResponse {
 }
 
 export interface RecentChangesResponse extends CoordinatesResponse {
+  /** Wikipedia's own time when it answered. */
+  readonly curtimestamp?: string;
   /** What to add to the same request to get the next page. */
   readonly continue?: Record<string, string>;
   readonly query?: CoordinatesResponse['query'] & {

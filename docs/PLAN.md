@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.7 done · next task: 1.8
+**Status:** Phase 1 (Trails) · 1.8 done · next task: 1.9
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -53,7 +53,7 @@ Branch: `phase-1-trails`
   - The temporary side panel stays until Phase 2, where it becomes the list of trails.
 - [x] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
   - Done: an article with coordinates but none in Wikidata gets no dot and joins no trail.
-- [ ] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.
+- [x] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.
   - Done: tests prove no gap and no duplicate at the join.
   - Check by eye: at least one trail grows within 5 minutes.
 - [ ] **1.9 Recover the feed.** Reconnect after drops, server errors and silence, and show live, reconnecting or stale.

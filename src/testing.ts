@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
 import { LanguageCode } from './app/models/language';
 import { Place } from './app/models/place';
 import { WikiEdit } from './app/models/wiki-edit';
@@ -23,11 +24,14 @@ export function recentChange(overrides: Partial<RecentChange> = {}): RecentChang
 }
 
 /** Stands in for the edits loaded when the page opens. Empty until a test fills it. */
-export function fakeRecentEdits() {
+export function fakeRecentEdits(firstAnswerAt$: Observable<Date | null> = of(null)) {
   const edits = signal<readonly WikiEdit[]>([]);
   const places = signal<readonly Place[]>([]);
   const articleKeys = signal<ReadonlySet<string>>(new Set());
-  const provider = { provide: RecentEditsService, useValue: { edits, places, articleKeys } };
+  const provider = {
+    provide: RecentEditsService,
+    useValue: { edits, places, articleKeys, firstAnswerAt$ },
+  };
   return { edits, places, articleKeys, provider };
 }
 
@@ -41,6 +45,7 @@ export function fakePlayback() {
 /** Stands in for the browser's EventSource. */
 export class FakeEventSource {
   static last: FakeEventSource;
+  static opened = 0;
 
   onopen?: () => void;
   onerror?: () => void;
@@ -48,8 +53,9 @@ export class FakeEventSource {
   closed = false;
   private sent = 0;
 
-  constructor(readonly url: string) {
+  constructor(readonly url: string | URL) {
     FakeEventSource.last = this;
+    FakeEventSource.opened++;
   }
 
   send(change: RecentChange): void {

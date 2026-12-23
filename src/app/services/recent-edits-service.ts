@@ -1,6 +1,18 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, catchError, expand, from, map, mergeMap, retry, scan } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  expand,
+  from,
+  map,
+  mergeMap,
+  retry,
+  scan,
+  shareReplay,
+  take,
+} from 'rxjs';
 import { articleKey } from '../models/article';
 import { LANGUAGES, LanguageCode } from '../models/language';
 import { Place } from '../models/place';
@@ -13,6 +25,7 @@ export const LOAD_MINUTES = 20;
 const MAX_PAGES = 5;
 
 interface Loaded {
+  readonly answeredAt: Date | null;
   readonly edits: readonly WikiEdit[];
   readonly places: readonly Place[];
 }
@@ -22,12 +35,22 @@ interface Loaded {
 export class RecentEditsService {
   private readonly wikipedia = inject(WikipediaClient);
 
+  private readonly pages$ = from(Object.keys(LANGUAGES) as LanguageCode[]).pipe(
+    mergeMap((language) => this.load(language)),
+    shareReplay(),
+  );
   private readonly loaded = toSignal(
-    from(Object.keys(LANGUAGES) as LanguageCode[]).pipe(
-      mergeMap((language) => this.load(language)),
-      scan((all: readonly Loaded[], page) => [...all, page], []),
-    ),
+    this.pages$.pipe(scan((all: readonly Loaded[], page) => [...all, page], [])),
     { initialValue: [] },
+  );
+
+  /**
+   * When Wikipedia gave its first answer, by its own clock. The loaded edits are complete until
+   * then. Emits nothing if every request fails.
+   */
+  readonly firstAnswerAt$ = this.pages$.pipe(
+    take(1),
+    map(({ answeredAt }) => answeredAt),
   );
 
   readonly edits = computed(() => this.loaded().flatMap(({ edits }) => edits));
@@ -47,6 +70,7 @@ export class RecentEditsService {
         response.continue && index + 1 < MAX_PAGES ? request(response.continue) : EMPTY,
       ),
       map((response) => ({
+        answeredAt: response.curtimestamp ? new Date(response.curtimestamp) : null,
         edits: toEdits(response, language),
         places: toPlaces(response, language),
       })),
@@ -63,6 +87,7 @@ export class RecentEditsService {
 function query(since: string): Record<string, string> {
   return {
     action: 'query',
+    curtimestamp: '1',
     list: 'recentchanges',
     rcprop: 'title|timestamp|user|ids',
     rcnamespace: '0',

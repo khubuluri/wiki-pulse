@@ -93,4 +93,27 @@ describe('RecentEditsService', () => {
     expect(ids()).not.toContain('fr:1');
     expect(console.error).toHaveBeenCalledExactlyOnceWith('Could not load recent edits in French');
   });
+
+  it('says when Wikipedia first answered, even to those who ask later', () => {
+    const times: (Date | null)[] = [];
+    service.firstAnswerAt$.subscribe((time) => times.push(time));
+    let second = 0;
+    answerAll((request) => {
+      expect(request.request.params.get('curtimestamp')).toBe('1');
+      request.flush({ curtimestamp: `2026-12-23T12:00:0${second++ % 10}Z` });
+    });
+    service.firstAnswerAt$.subscribe((time) => times.push(time));
+
+    expect(times).toEqual([NOW, NOW]);
+  });
+
+  it('gives no such time when every language fails', () => {
+    const next = vi.fn();
+    const complete = vi.fn();
+    service.firstAnswerAt$.subscribe({ next, complete });
+    answerAll((request) => request.flush('', { status: 500, statusText: 'Server Error' }));
+
+    expect(next).not.toHaveBeenCalled();
+    expect(complete).toHaveBeenCalledOnce();
+  });
 });
