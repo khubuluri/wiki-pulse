@@ -1,0 +1,96 @@
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { LANGUAGES } from '../models/language';
+import { RecentEditsService } from './recent-edits-service';
+
+const NOW = new Date('2026-12-23T12:00:00Z');
+
+describe('RecentEditsService', () => {
+  let service: RecentEditsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    service = TestBed.inject(RecentEditsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const languageOf = ({ request }: TestRequest) => new URL(request.url).hostname.split('.')[0];
+  const reply = (title: string, revid: number) => ({
+    query: {
+      recentchanges: [{ title, revid, timestamp: '2026-12-23T11:50:00Z', user: 'A' }],
+      pages: [{ title, coordinates: [{ lat: 41.7, lon: 44.8, globe: 'earth' }] }],
+    },
+  });
+  /** Answers every request, including those that follow from the answers. */
+  const answerAll = (answer: (request: TestRequest) => void) => {
+    const answered: TestRequest[] = [];
+    for (let sent = http.match(() => true); sent.length > 0; sent = http.match(() => true)) {
+      sent.forEach(answer);
+      answered.push(...sent);
+    }
+    return answered;
+  };
+  const ids = () => service.edits().map(({ id }) => id);
+
+  it('asks each language once for the edits and places of the last 20 minutes', () => {
+    const requests = answerAll((request) => request.flush(reply('Tbilisi', 1)));
+
+    expect(requests.map(languageOf)).toEqual(Object.keys(LANGUAGES));
+    for (const { request } of requests) {
+      expect(request.params.get('rcend')).toBe('2026-12-23T11:40:00.000Z');
+      expect(request.params.get('grcend')).toBe('2026-12-23T11:40:00.000Z');
+    }
+    expect(service.edits()).toHaveLength(11);
+    expect(service.places()).toHaveLength(11);
+    expect(service.articleKeys()).toContain('ka:Tbilisi');
+  });
+
+  it('follows further pages, and combines them', () => {
+    const next = { rccontinue: '123', continue: '-||' };
+    const requests = answerAll((request) => {
+      if (languageOf(request) !== 'en') return request.flush({});
+      const isSecondPage = request.request.params.has('rccontinue');
+      request.flush(isSecondPage ? reply('Batumi', 1) : { ...reply('Tbilisi', 2), continue: next });
+    });
+
+    const english = requests.filter((request) => languageOf(request) === 'en');
+    expect(english).toHaveLength(2);
+    expect(english[1].request.params.get('rccontinue')).toBe('123');
+    expect(english[1].request.params.get('list')).toBe('recentchanges');
+    expect(ids()).toEqual(['en:2', 'en:1']);
+    expect(service.places().map(({ title }) => title)).toEqual(['Tbilisi', 'Batumi']);
+  });
+
+  it('stops after five pages', () => {
+    const requests = answerAll((request) =>
+      request.flush(languageOf(request) === 'en' ? { continue: { rccontinue: 'more' } } : {}),
+    );
+    expect(requests.filter((request) => languageOf(request) === 'en')).toHaveLength(5);
+  });
+
+  it('tries a failed language once more, then carries on without it', () => {
+    const requests = answerAll((request) =>
+      languageOf(request) === 'fr'
+        ? request.flush('Broken', { status: 500, statusText: 'Server Error' })
+        : request.flush(reply('Tbilisi', 1)),
+    );
+
+    expect(requests.filter((request) => languageOf(request) === 'fr')).toHaveLength(2);
+    expect(service.edits()).toHaveLength(10);
+    expect(ids()).not.toContain('fr:1');
+    expect(console.error).toHaveBeenCalledExactlyOnceWith('Could not load recent edits in French');
+  });
+});

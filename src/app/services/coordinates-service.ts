@@ -17,6 +17,7 @@ import { Article, articleKey } from '../models/article';
 import { LanguageCode } from '../models/language';
 import { Place } from '../models/place';
 import { EditFeedService } from './edit-feed-service';
+import { RecentEditsService } from './recent-edits-service';
 import { CoordinatesResponse, toPlaces } from './wikipedia-api';
 import { WikipediaClient } from './wikipedia-client';
 
@@ -28,10 +29,10 @@ const MAX_TITLES_PER_REQUEST = 50;
 @Injectable({ providedIn: 'root' })
 export class CoordinatesService {
   private readonly wikipedia = inject(WikipediaClient);
+  private readonly recent = inject(RecentEditsService);
   private readonly seen = new Set<string>();
 
-  /** The place each article is about, by article key. Articles without a place are left out. */
-  readonly placeByArticle = toSignal(
+  private readonly lookedUp = toSignal(
     inject(EditFeedService).edits$.pipe(
       filter((edit) => this.isNew(edit)),
       groupBy(({ language }) => language, { element: ({ title }) => title }),
@@ -39,6 +40,7 @@ export class CoordinatesService {
         titles$.pipe(
           // The first title starts the window. When it closes, the next title starts another.
           buffer(titles$.pipe(exhaustMap(() => timer(BATCH_WINDOW_MS)))),
+          map((titles) => titles.filter((title) => this.isUnknown(titles$.key, title))),
           mergeMap(inBatches),
           mergeMap((titles) => this.lookUp(titles$.key, titles)),
         ),
@@ -48,6 +50,9 @@ export class CoordinatesService {
     { initialValue: new Map<string, Place>() },
   );
 
+  /** The place each article is about, by article key. Articles without a place are left out. */
+  readonly placeByArticle = computed(() => addPlaces(this.lookedUp(), this.recent.places()));
+
   /** One entry per place, however many languages edit it. */
   readonly places = computed(() => uniquePlaces(this.placeByArticle()));
 
@@ -56,6 +61,11 @@ export class CoordinatesService {
     if (this.seen.has(key)) return false;
     this.seen.add(key);
     return true;
+  }
+
+  /** Checked after the wait, because the recent edits have usually loaded by then. */
+  private isUnknown(language: LanguageCode, title: string): boolean {
+    return !this.recent.articleKeys().has(articleKey({ language, title }));
   }
 
   private lookUp(language: LanguageCode, titles: readonly string[]): Observable<readonly Place[]> {

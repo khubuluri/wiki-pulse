@@ -1,14 +1,19 @@
 import { TestBed } from '@angular/core/testing';
+import { Subscription } from 'rxjs';
 import { FakeEventSource, recentChange } from '../../testing';
 import { EditFeedService } from './edit-feed-service';
 
 describe('EditFeedService', () => {
   let feed: EditFeedService;
   let source: FakeEventSource;
+  let titles: string[];
+  let subscription: Subscription;
 
   beforeEach(() => {
     vi.stubGlobal('EventSource', FakeEventSource);
     feed = TestBed.inject(EditFeedService);
+    titles = [];
+    subscription = feed.edits$.subscribe(({ title }) => titles.push(title));
     source = FakeEventSource.last;
   });
 
@@ -25,25 +30,16 @@ describe('EditFeedService', () => {
     expect(feed.connected()).toBe(true);
   });
 
-  it('counts and lists only the edits it keeps, newest first', () => {
+  it('passes on only the edits it keeps', () => {
     source.sendEdit('First');
     source.send(recentChange({ bot: true }));
     source.sendEdit('Second');
 
-    expect(feed.count()).toBe(2);
-    expect(feed.latest().map(({ title }) => title)).toEqual(['Second', 'First']);
+    expect(titles).toEqual(['First', 'Second']);
   });
 
-  it('lists the latest 50 edits but keeps counting', () => {
-    for (let i = 1; i <= 60; i++) source.sendEdit(`Article ${i}`);
-
-    expect(feed.count()).toBe(60);
-    expect(feed.latest()).toHaveLength(50);
-    expect(feed.latest()[0].title).toBe('Article 60');
-  });
-
-  it('closes the connection when destroyed', () => {
-    TestBed.resetTestingModule();
+  it('closes the connection when nobody listens any more', () => {
+    subscription.unsubscribe();
     expect(source.closed).toBe(true);
   });
 });

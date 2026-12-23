@@ -1,12 +1,15 @@
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
-import { FakeEventSource } from '../testing';
+import { FakeEventSource, fakeRecentEdits } from '../testing';
 import { App } from './app';
 
 describe('App', () => {
   beforeEach(() => {
     vi.stubGlobal('EventSource', FakeEventSource);
     // The map needs WebGL, which the test environment does not have.
-    TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Manual });
+    TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+      providers: [fakeRecentEdits().provider],
+    });
   });
   afterEach(() => vi.unstubAllGlobals());
 

@@ -61,6 +61,13 @@ describe('WikipediaClient', () => {
     [first[0], first[2], last].forEach((request) => request.flush({}));
   });
 
+  it('tells the browser not to keep a copy, because replies can contain usernames', () => {
+    get('A');
+    const [request] = sentAfter(0);
+    expect(request.request.cache).toBe('no-store');
+    request.flush({});
+  });
+
   it('sends at most 48 requests in any minute', () => {
     for (let i = 0; i < 20; i++) get('early');
     expect(answerAll()).toBe(20);

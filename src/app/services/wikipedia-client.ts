@@ -71,7 +71,12 @@ export class WikipediaClient {
     const allParams = { ...params, format: 'json', formatversion: '2', origin: '*' };
 
     return this.waitForTurn().pipe(
-      switchMap(() => this.http.get<T>(url, { params: allParams }).pipe(timeout(TIME_LIMIT_MS))),
+      switchMap(() =>
+        // Replies can contain usernames, so the browser must not keep a copy.
+        this.http
+          .get<T>(url, { params: allParams, cache: 'no-store' })
+          .pipe(timeout(TIME_LIMIT_MS)),
+      ),
       map((response) => {
         if (response.error) throw new WikipediaApiError(response.error.code);
         return response;

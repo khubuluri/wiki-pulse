@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource, recentChange } from '../../testing';
+import { FakeEventSource, fakeRecentEdits, recentChange } from '../../testing';
 import { TrailService } from './trail-service';
 
 /** Long enough for new titles to be sent to Wikipedia. */
@@ -14,7 +14,9 @@ describe('TrailService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('EventSource', FakeEventSource);
-    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), fakeRecentEdits().provider],
+    });
     service = TestBed.inject(TrailService);
     http = TestBed.inject(HttpTestingController);
     source = FakeEventSource.last;
@@ -58,7 +60,7 @@ describe('TrailService', () => {
 
   it('leaves out edits with a hidden editor', () => {
     source.sendEdit('Tbilisi');
-    source.send(recentChange({ title: 'Tbilisi', user: undefined }));
+    source.send(recentChange({ title: 'Tbilisi', user: undefined, revision: { new: 99 } }));
     findPlaces({ title: 'Tbilisi', wikidataId: 'Q994' });
 
     expect(service.placedEdits()).toHaveLength(1);

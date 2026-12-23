@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { articleKey } from '../models/article';
 import { LanguageCode } from '../models/language';
 import { Place } from '../models/place';
+import { WikiEdit } from '../models/wiki-edit';
+import { privateEditorId } from './private-editors';
 
 /** Wikipedia's advice for when it does not say how long to wait is at least five seconds. */
 const DEFAULT_WAIT_MS = 5_000;
@@ -12,7 +14,7 @@ export interface ApiResponse {
 
 export interface CoordinatesResponse extends ApiResponse {
   readonly query?: {
-    readonly pages: readonly {
+    readonly pages?: readonly {
       readonly title: string;
       readonly coordinates?: readonly {
         readonly lat: number;
@@ -20,6 +22,20 @@ export interface CoordinatesResponse extends ApiResponse {
         readonly globe: string;
       }[];
       readonly pageprops?: { readonly wikibase_item?: string };
+    }[];
+  };
+}
+
+export interface RecentChangesResponse extends CoordinatesResponse {
+  /** What to add to the same request to get the next page. */
+  readonly continue?: Record<string, string>;
+  readonly query?: CoordinatesResponse['query'] & {
+    readonly recentchanges?: readonly {
+      readonly title: string;
+      readonly revid: number;
+      readonly timestamp: string;
+      /** A username, missing if hidden. Read only by `toEdits`, which swaps it for a random ID. */
+      readonly user?: string;
     }[];
   };
 }
@@ -40,6 +56,17 @@ export function toPlaces(response: CoordinatesResponse, language: LanguageCode):
     const id = pageprops?.wikibase_item ?? articleKey({ language, title });
     return [{ id, language, title, longitude: location.lon, latitude: location.lat }];
   });
+}
+
+export function toEdits(response: RecentChangesResponse, language: LanguageCode): WikiEdit[] {
+  return (response.query?.recentchanges ?? []).map(({ title, revid, timestamp, user }) => ({
+    id: `${language}:${revid}`,
+    editor: user ? privateEditorId(user) : null,
+    language,
+    title,
+    url: `https://${language}.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`,
+    time: new Date(timestamp),
+  }));
 }
 
 /** How long to stop for in milliseconds, or `null` if the error is not about rate limits. */

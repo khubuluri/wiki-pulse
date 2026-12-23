@@ -1,11 +1,8 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { scan } from 'rxjs';
 import { articleKey } from '../models/article';
 import { PlacedEdit } from '../models/trail';
-import { WikiEdit } from '../models/wiki-edit';
 import { CoordinatesService } from './coordinates-service';
-import { EditFeedService } from './edit-feed-service';
+import { EditsService } from './edits-service';
 import { findTrails } from './trails';
 
 /** Joins edits with the places they are about, and finds the trails in them. */
@@ -13,12 +10,7 @@ import { findTrails } from './trails';
 export class TrailService {
   private readonly placeByArticle = inject(CoordinatesService).placeByArticle;
 
-  private readonly edits = toSignal(
-    inject(EditFeedService).edits$.pipe(
-      scan((edits: readonly WikiEdit[], edit) => [...edits, edit], []),
-    ),
-    { initialValue: [] },
-  );
+  private readonly edits = inject(EditsService).all;
 
   /** Leaves out edits without a visible editor, because they cannot be joined to a trail. */
   readonly placedEdits = computed<readonly PlacedEdit[]>(() => {

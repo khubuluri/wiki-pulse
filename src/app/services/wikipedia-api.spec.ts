@@ -1,5 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { WikipediaApiError, rateLimitWait, toPlaces } from './wikipedia-api';
+import { recentChange } from '../../testing';
+import { toHumanArticleEdit } from './recent-change';
+import { WikipediaApiError, rateLimitWait, toEdits, toPlaces } from './wikipedia-api';
 
 describe('toPlaces', () => {
   it('keeps only articles with a location on Earth', () => {
@@ -23,6 +25,29 @@ describe('toPlaces', () => {
     expect(places).toEqual([
       { id: 'Q994', language: 'en', title: 'Tbilisi', longitude: 44.8, latitude: 41.7 },
     ]);
+  });
+});
+
+describe('toEdits', () => {
+  const change = { title: 'Gori, Georgia', revid: 42, timestamp: '2026-12-22T15:00:00Z' };
+  const editsBy = (user?: string) =>
+    toEdits({ query: { recentchanges: [{ ...change, user }] } }, 'en');
+
+  it('gives an edit the same ID, link and time as the live feed does', () => {
+    const live = toHumanArticleEdit(
+      recentChange({
+        title: 'Gori, Georgia',
+        title_url: 'https://en.wikipedia.org/wiki/Gori%2C_Georgia',
+        revision: { new: 42 },
+        user: 'A',
+      }),
+    );
+    expect(editsBy('A')).toEqual([live]);
+  });
+
+  it('never lets the username through, and copes with a hidden one', () => {
+    expect(JSON.stringify(editsBy('Example username'))).not.toContain('Example username');
+    expect(editsBy(undefined)[0].editor).toBeNull();
   });
 });
 

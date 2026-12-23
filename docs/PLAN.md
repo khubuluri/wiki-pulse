@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.4 done, and live trails show as text in a side panel · next task: 1.5
+**Status:** Phase 1 (Trails) · 1.5 done, and live trails show as text in a side panel · next task: 1.6
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -36,12 +36,12 @@ Branch: `phase-1-trails`
   - Done: a test proves no username leaves that one function.
 - [x] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
   - Done: tests prove each limit. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
-- [ ] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
+- [x] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
   - Done: tests cover several pages of results, and one language failing without losing the others.
   - Check by eye: the map fills with dots within a few seconds of opening.
 - [ ] **1.6 Draw trails, simply.** A plain line through each trail's places in time order. Single edits are faint dots. Both disappear after 15 minutes without a new place. Loaded edits play in order over about 10 seconds, labelled "Last 20 minutes". Remove the temporary side panel.
   - Done: tests cover growing, disappearing, and lines that cross the Pacific the short way.
-  - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
+  - Check by eye: about 10 trails are visible on the world map. If that feels like too much at once, try loading 10 minutes instead of 20. No line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
 - [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
   - Done: an article with coordinates but none in Wikidata gets no dot and joins no trail.
 - [ ] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.

@@ -1,7 +1,7 @@
 <header>
   <h1>Wiki Pulse</h1>
-  <p role="status">{{ feed.connected() ? 'connected' : 'disconnected' }}</p>
-  <p>Edits received: {{ feed.count() }}</p>
+  <p role="status">{{ connected() ? 'connected' : 'disconnected' }}</p>
+  <p>Edits received: {{ edits.all().length }}</p>
 </header>
 
 <main>
@@ -14,6 +14,6 @@
     <app-trail-log />
   </section>
   <section class="panel" aria-label="Latest edits">
-    <app-edit-list [edits]="feed.latest()" />
+    <app-edit-list [edits]="edits.latest()" />
   </section>
 </main>

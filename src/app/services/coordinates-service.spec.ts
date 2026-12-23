@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource } from '../../testing';
+import { FakeEventSource, fakeRecentEdits } from '../../testing';
 import { LANGUAGES, LanguageCode } from '../models/language';
 import { CoordinatesService } from './coordinates-service';
 
@@ -17,13 +17,15 @@ describe('CoordinatesService', () => {
   let service: CoordinatesService;
   let http: HttpTestingController;
   let source: FakeEventSource;
+  let recent: ReturnType<typeof fakeRecentEdits>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('EventSource', FakeEventSource);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    recent = fakeRecentEdits();
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), recent.provider] });
     service = TestBed.inject(CoordinatesService);
     http = TestBed.inject(HttpTestingController);
     source = FakeEventSource.last;
@@ -105,6 +107,26 @@ describe('CoordinatesService', () => {
       expect(service.places()).toEqual([
         { id: 'Q994', language: 'en', title: 'Tbilisi', longitude: 44.8, latitude: 41.7 },
       ]);
+    });
+
+    it('includes loaded places, and does not look up loaded articles again', () => {
+      source.sendEdit('Tbilisi');
+      source.sendEdit('Albert Einstein');
+      source.sendEdit('Batumi');
+      const tbilisi = {
+        id: 'Q994',
+        language: 'en',
+        title: 'Tbilisi',
+        longitude: 44.8,
+        latitude: 41.7,
+      } as const;
+      recent.places.set([tbilisi]);
+      recent.articleKeys.set(new Set(['en:Tbilisi', 'en:Albert Einstein']));
+
+      const lookup = nextLookup();
+      expect(titlesIn(lookup)).toEqual(['Batumi']);
+      lookup.flush(EMPTY_RESPONSE);
+      expect(service.places()).toEqual([tbilisi]);
     });
 
     it('keeps same-named places in two languages apart when they are not matched', () => {
