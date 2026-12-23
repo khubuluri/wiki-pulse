@@ -20,11 +20,12 @@ export class TrailService {
     { initialValue: [] },
   );
 
+  /** Leaves out edits without a visible editor, because they cannot be joined to a trail. */
   readonly placedEdits = computed<readonly PlacedEdit[]>(() => {
     const placeByArticle = this.placeByArticle();
-    return this.edits().flatMap((edit) => {
-      const place = placeByArticle.get(articleKey(edit));
-      return place ? [{ editor: edit.editor, place, time: edit.time }] : [];
+    return this.edits().flatMap(({ editor, time, ...article }) => {
+      const place = placeByArticle.get(articleKey(article));
+      return editor && place ? [{ editor, place, time }] : [];
     });
   });
 

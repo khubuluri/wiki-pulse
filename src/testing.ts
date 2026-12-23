@@ -3,12 +3,14 @@ import { RecentChange } from './app/services/recent-change';
 
 export function recentChange(overrides: Partial<RecentChange> = {}): RecentChange {
   return {
-    meta: { id: 'event-1', domain: 'en.wikipedia.org', dt: '2026-12-22T15:00:00Z' },
+    meta: { domain: 'en.wikipedia.org' },
+    timestamp: Date.parse('2026-12-22T15:00:00Z') / 1000,
     wiki: 'enwiki',
     type: 'edit',
     namespace: 0,
     bot: false,
     user: 'Example username',
+    revision: { new: 1 },
     title: 'Tbilisi',
     title_url: 'https://en.wikipedia.org/wiki/Tbilisi',
     ...overrides,
@@ -34,13 +36,12 @@ export class FakeEventSource {
   }
 
   sendEdit(title: string, language: LanguageCode = 'en', user = 'Example username'): void {
-    const id = `event-${this.sent++}`;
     this.send(
       recentChange({
         title,
         user,
         wiki: `${language}wiki`,
-        meta: { id, dt: '2026-12-22T15:00:00Z' },
+        revision: { new: ++this.sent },
       }),
     );
   }

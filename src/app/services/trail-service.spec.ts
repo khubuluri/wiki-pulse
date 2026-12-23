@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource } from '../../testing';
+import { FakeEventSource, recentChange } from '../../testing';
 import { TrailService } from './trail-service';
 
 /** Long enough for new titles to be sent to Wikipedia. */
@@ -54,6 +54,14 @@ describe('TrailService', () => {
 
     expect(service.placedEdits()).toHaveLength(2);
     expect(titles()).toEqual([['Batumi', 'Tbilisi']]);
+  });
+
+  it('leaves out edits with a hidden editor', () => {
+    source.sendEdit('Tbilisi');
+    source.send(recentChange({ title: 'Tbilisi', user: undefined }));
+    findPlaces({ title: 'Tbilisi', wikidataId: 'Q994' });
+
+    expect(service.placedEdits()).toHaveLength(1);
   });
 
   it('includes a second editor of a known article without another lookup', () => {

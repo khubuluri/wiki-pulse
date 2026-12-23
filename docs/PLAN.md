@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.2 done, and live trails show as text in a side panel · next task: finish 1.3 (revision IDs)
+**Status:** Phase 1 (Trails) · 1.3 done, and live trails show as text in a side panel · next task: 1.4
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -17,7 +17,7 @@ The project should show strong Angular, data handling, design and testing.
 - **Load the last 20 minutes on opening,** with edits and coordinates in one query per language. Without it, the first trail takes nearly 3 minutes.
 - **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
 - **At most 48 API calls in any minute, 3 at a time.** Wikipedia allows browsers 200 a minute, but that limit is new and may change.
-- **Usernames become random IDs as soon as they arrive.** They are never shown, logged or stored, and API replies are not cached by the browser.
+- **Usernames become random IDs as soon as they arrive.** They are public, but we never show, log or store them, and swapping them means we cannot do it by accident. API replies are not cached by the browser. Edits without a visible username are skipped for trails only.
 - **In quiet hours, show earlier trails too.** If fewer than 6 trails are lit on opening, load 20 more minutes, once. Those extra trails are dimmed and marked "earlier" for 15 minutes. Most have already faded, so without this rule the extra load would add only about 2.
 - **The app names itself to Wikipedia with the repo address only,** never a name or email. It does this on live calls, not while the page is opening: the header makes the browser ask permission before every call, which slowed loading from 2.0 to 2.8 seconds.
 - **The main branch is `main`.**
@@ -31,9 +31,8 @@ Branch: `phase-1-trails`
   - Done: lint, tests and build all pass.
 - [x] **1.2 Trail logic.** Plain functions that turn placed edits and the current time into trails.
   - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
-- [ ] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
+- [x] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
   - Done: a test proves no username leaves that one function.
-  - So far: editors are private and tested. Revision IDs are still to do.
 - [ ] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
   - Live calls carry the repo address in the `Api-User-Agent` header. The browser's permission requests count towards the 48.
   - Done: tests prove each limit, and that calls made while opening have no extra header. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
