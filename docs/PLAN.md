@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.1 done · next task: 1.2
+**Status:** Phase 1 (Trails) · 1.2 done · next task: 1.3
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -12,7 +12,7 @@ The project should show strong Angular, data handling, design and testing.
 ## Decisions and reasons
 - **Browser only, free APIs, nothing saved.** Free to host, and nothing to run or secure.
 - **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
-- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now.
+- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Editing the same place again does not count, for joining or for fading.
 - **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots.
 - **Load the last 20 minutes on opening,** with edits and coordinates in one query per language. Without it, the first trail takes nearly 3 minutes.
 - **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
@@ -29,7 +29,7 @@ Branch: `phase-1-trails`
 
 - [x] **1.1 Linter.** Add angular-eslint and `npm run lint`.
   - Done: lint, tests and build all pass.
-- [ ] **1.2 Trail logic.** Plain functions that turn placed edits and the current time into trails.
+- [x] **1.2 Trail logic.** Plain functions that turn placed edits and the current time into trails.
   - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
 - [ ] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
   - Done: a test proves no username leaves that one function.
