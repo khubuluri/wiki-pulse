@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Observable } from 'rxjs';
 import { LANGUAGES } from '../models/language';
 import { RecentEditsService } from './recent-edits-service';
 
@@ -12,6 +13,7 @@ const NOW = new Date('2026-12-23T12:00:00Z');
 describe('RecentEditsService', () => {
   let service: RecentEditsService;
   let http: HttpTestingController;
+  let firstAnswerAt$: Observable<Date | null>;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });
@@ -19,6 +21,7 @@ describe('RecentEditsService', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
     service = TestBed.inject(RecentEditsService);
     http = TestBed.inject(HttpTestingController);
+    firstAnswerAt$ = service.loadRecent();
   });
 
   afterEach(() => {
@@ -96,13 +99,13 @@ describe('RecentEditsService', () => {
 
   it('says when Wikipedia first answered, even to those who ask later', () => {
     const times: (Date | null)[] = [];
-    service.firstAnswerAt$.subscribe((time) => times.push(time));
+    firstAnswerAt$.subscribe((time) => times.push(time));
     let second = 0;
     answerAll((request) => {
       expect(request.request.params.get('curtimestamp')).toBe('1');
       request.flush({ curtimestamp: `2026-12-23T12:00:0${second++ % 10}Z` });
     });
-    service.firstAnswerAt$.subscribe((time) => times.push(time));
+    firstAnswerAt$.subscribe((time) => times.push(time));
 
     expect(times).toEqual([NOW, NOW]);
   });
@@ -110,10 +113,37 @@ describe('RecentEditsService', () => {
   it('gives no such time when every language fails', () => {
     const next = vi.fn();
     const complete = vi.fn();
-    service.firstAnswerAt$.subscribe({ next, complete });
+    firstAnswerAt$.subscribe({ next, complete });
     answerAll((request) => request.flush('', { status: 500, statusText: 'Server Error' }));
 
     expect(next).not.toHaveBeenCalled();
     expect(complete).toHaveBeenCalledOnce();
+  });
+
+  it('loads the last 20 minutes again after an interruption, and keeps the rest', () => {
+    answerAll((request) => request.flush(reply('Tbilisi', 1)));
+    vi.setSystemTime(new Date('2026-12-23T13:00:00Z'));
+    service.loadRecent();
+    const requests = answerAll((request) => request.flush(reply('Batumi', 2)));
+
+    expect(requests).toHaveLength(11);
+    expect(requests[0].request.params.get('rcend')).toBe('2026-12-23T12:40:00.000Z');
+    expect(service.edits()).toHaveLength(22);
+  });
+
+  it('can load the 20 minutes before the first ones', () => {
+    answerAll((request) => request.flush({}));
+    vi.setSystemTime(new Date('2026-12-23T13:00:00Z'));
+    service.loadEarlier();
+    const requests = answerAll((request) => request.flush(reply('Tbilisi', 1)));
+
+    expect(requests).toHaveLength(11);
+    for (const { request } of requests) {
+      for (const prefix of ['rc', 'grc']) {
+        expect(request.params.get(`${prefix}start`)).toBe('2026-12-23T11:40:00.000Z');
+        expect(request.params.get(`${prefix}end`)).toBe('2026-12-23T11:20:00.000Z');
+      }
+    }
+    expect(service.edits()).toHaveLength(11);
   });
 });

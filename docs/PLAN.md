@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.8 done · next task: 1.9
+**Status:** Phase 1 (Trails) · 1.10 done · next task: 1.11
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -18,7 +18,7 @@ The project should show strong Angular, data handling, design and testing.
 - **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
 - **At most 60 API calls in any minute, 3 at a time.** Wikipedia allows browsers 200 a minute, but that limit is new and may change.
 - **Usernames become random IDs as soon as they arrive.** They are public, but we never show, log or store them, and swapping them means we cannot do it by accident. API replies are not cached by the browser. Edits without a visible username are skipped for trails only.
-- **In quiet hours, show earlier trails too.** If fewer than 6 trails are lit on opening, load 20 more minutes, once. Those extra trails are dimmed and marked "earlier" for 15 minutes. Most have already faded, so without this rule the extra load would add only about 2.
+- **In quiet hours, show earlier trails too.** If fewer than 4 trails are lit after the reveal, load the 20 minutes before, once, and keep trails for 35 minutes instead of 15. The label says "Quiet hour". It ends when 4 trails are lit by the normal rule. On 23 December at 03:00 UTC there were 0 trails, and 10 when looking back 40 minutes. It costs about 12 extra requests, only in quiet hours.
 - **The app does not send the repo address with its requests.** Wikipedia encourages that but does not require it, and it makes the browser send an extra permission request before every call: about 58 a minute instead of 29. Browsers already tell Wikipedia which site a call comes from.
 - **Loaded edits are revealed over about 10 seconds,** in the order they happened, so visitors see trails form instead of a finished picture. A label says "Last 20 minutes" until it is live. In one test, loading only 5 minutes gave no trails, 10 gave 4 and 20 gave 12.
 - **The main branch is `main`.**
@@ -56,13 +56,13 @@ Branch: `phase-1-trails`
 - [x] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.
   - Done: tests prove no gap and no duplicate at the join.
   - Check by eye: at least one trail grows within 5 minutes.
-- [ ] **1.9 Recover the feed.** Reconnect after drops, server errors and silence, and show live, reconnecting or stale.
-  - When the tab is hidden, pause the feed. On return, reload recent edits and carry on.
+- [x] **1.9 Recover the feed.** Reconnect after drops, server errors and 30 seconds of silence, and show "Live" or "Reconnecting…".
+  - When the tab has been hidden for a minute, pause the feed. On return, and after long drops, load the last 20 minutes again and join the feed there, as on opening.
   - Done: tests cover each case. Edits missed during a drop or a pause are recovered, with no duplicates.
   - Check by eye: turn Wi-Fi off for 20 seconds, then on. Switch to another tab for 2 minutes, then return. Both times the status recovers and the trails are up to date.
-- [ ] **1.10 Quiet hours.** If fewer than 6 trails are lit, load 20 more minutes, once, and show the extra trails dimmed and marked "earlier".
-  - Done: tests cover 5 and 6 trails, loading only once, and "earlier" trails leaving after 15 minutes. One that gets a new place becomes a normal trail.
-  - Check by eye: with a test setting that forces quiet hours, earlier trails look clearly different.
+- [x] **1.10 Quiet hours.** If fewer than 4 trails are lit after the reveal, load the 20 minutes before, once, and keep trails for 35 minutes.
+  - Done: tests cover 3 and 4 trails, loading only once, trails leaving after 35 minutes, and the quiet hour ending.
+  - Check by eye: with a test setting that forces a quiet hour, the label changes and more trails appear.
 - [ ] **1.11 Confirm the numbers in the app.** Loading time, requests, download size, trails lit, and memory.
   - Done: results are written here. A short run is included, plus one command for a 30-minute run.
 

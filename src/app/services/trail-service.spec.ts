@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '../../testing';
+import { fakeFeed, fakePlayback, fakeRecentEdits, recentChange } from '../../testing';
 import { ConfirmedPlacesService } from './confirmed-places-service';
 import { CoordinatesService } from './coordinates-service';
 import { TrailService } from './trail-service';
@@ -11,33 +11,32 @@ const LOOKUP_MS = 15_000;
 describe('TrailService', () => {
   let service: TrailService;
   let http: HttpTestingController;
-  let source: FakeEventSource;
+  let source: ReturnType<typeof fakeFeed>;
   let recent: ReturnType<typeof fakeRecentEdits>;
   let playback: ReturnType<typeof fakePlayback>;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('EventSource', FakeEventSource);
     recent = fakeRecentEdits();
     playback = fakePlayback();
+    source = fakeFeed();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClientTesting(),
         recent.provider,
         playback.provider,
+        source.provider,
         // Confirms every place. The check itself is tested with its own service.
         { provide: ConfirmedPlacesService, useExisting: CoordinatesService },
       ],
     });
     service = TestBed.inject(TrailService);
     http = TestBed.inject(HttpTestingController);
-    source = FakeEventSource.last;
   });
 
   afterEach(() => {
     http.verify();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
   /** Answers the waiting lookup: these titles are places, any others are not. */
@@ -124,6 +123,70 @@ describe('TrailService', () => {
       { at: 10, id: 'Lisbon' },
       { at: 20, id: 'Faro' },
     ];
+
+    it('looks further back in a quiet hour, once, and keeps trails for 35 minutes', () => {
+      const early = [0, 1, 2].map((at) => ({ at, id: `A${at}` }));
+      const late = (at: number) => ({ at, id: 'Kyoto', editor: 'B' });
+      playback.playhead.set(new Date(START));
+      load(...early, late(37));
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(false);
+      expect(recent.earlierLoads()).toBe(0);
+
+      playback.playhead.set(null);
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(true);
+      expect(service.trails()).toHaveLength(1);
+      expect(placeIds()).toEqual(['A0', 'A1', 'A2', 'Kyoto']);
+
+      load(...early, late(37.1));
+      TestBed.tick();
+      expect(service.trails()).toEqual([]);
+      expect(recent.earlierLoads()).toBe(1);
+    });
+
+    it('is a quiet hour with 3 trails, but not with 4', () => {
+      const trails = (count: number) =>
+        Array.from({ length: count * 3 }, (_, i) => ({
+          at: i / 10,
+          id: `P${i}`,
+          editor: `E${i % count}`,
+        }));
+      const old = [0, 1, 2].map((i) => ({ at: i - 30, id: `Old${i}`, editor: 'Old' }));
+      playback.playhead.set(new Date(START));
+      load(...old, ...trails(3));
+      TestBed.tick();
+      playback.playhead.set(null);
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(true);
+      expect(service.trails()).toHaveLength(4);
+
+      // A fourth current trail ends it, for good.
+      load(...old, ...trails(4));
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(false);
+      expect(service.trails()).toHaveLength(4);
+      load(...old, ...trails(2));
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(false);
+      expect(recent.earlierLoads()).toBe(1);
+    });
+
+    it('does not look further back with four trails', () => {
+      playback.playhead.set(new Date(START));
+      load(...Array.from({ length: 12 }, (_, i) => ({ at: 0, id: `P${i}`, editor: `E${i % 4}` })));
+      TestBed.tick();
+      playback.playhead.set(null);
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(false);
+      expect(recent.earlierLoads()).toBe(0);
+    });
+
+    it('does not take a failed load for a quiet hour', () => {
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(false);
+      expect(recent.earlierLoads()).toBe(0);
+    });
 
     it('keeps a whole trail until 15 minutes after its last new place', () => {
       load(...trail, { at: 35, id: 'Kyoto', editor: 'B' });

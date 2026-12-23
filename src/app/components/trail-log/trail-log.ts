@@ -3,7 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
 import { TrailService } from '../../services/trail-service';
-import { MAX_GAP_MS, MIN_PLACES, isLit } from '../../services/trails';
+import { MIN_PLACES, isLit } from '../../services/trails';
 
 /** Temporary: shows the trail data as text until trails are drawn on the map. */
 @Component({
@@ -25,7 +25,7 @@ export class TrailLog {
   private readonly lit = computed(() =>
     this.trailService
       .groups()
-      .filter((group) => isLit(group, this.now()))
+      .filter((group) => isLit(group, this.now(), this.trailService.keepMs()))
       .sort((a, b) => newestTime(b) - newestTime(a)),
   );
 
@@ -37,7 +37,9 @@ export class TrailLog {
 
   /** Time until the trail disappears, as a date so that the template can format it. */
   protected timeLeft(group: Trail): Date {
-    return new Date(Math.max(0, newestTime(group) + MAX_GAP_MS - this.now().getTime()));
+    return new Date(
+      Math.max(0, newestTime(group) + this.trailService.keepMs() - this.now().getTime()),
+    );
   }
 }
 

@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
   Observable,
+  Subject,
   catchError,
   expand,
   from,
@@ -30,39 +31,60 @@ interface Loaded {
   readonly places: readonly Place[];
 }
 
-/** Loads the edits from just before the page opened, together with their places. */
+/** Loads the edits of the last 20 minutes, together with their places. */
 @Injectable({ providedIn: 'root' })
 export class RecentEditsService {
   private readonly wikipedia = inject(WikipediaClient);
 
-  private readonly pages$ = from(Object.keys(LANGUAGES) as LanguageCode[]).pipe(
-    mergeMap((language) => this.load(language)),
-    shareReplay(),
-  );
+  private readonly loads = new Subject<Observable<Loaded>>();
   private readonly loaded = toSignal(
-    this.pages$.pipe(scan((all: readonly Loaded[], page) => [...all, page], [])),
+    this.loads.pipe(
+      mergeMap((pages$) => pages$),
+      scan((all: readonly Loaded[], page) => [...all, page], []),
+    ),
     { initialValue: [] },
   );
 
-  /**
-   * When Wikipedia gave its first answer, by its own clock. The loaded edits are complete until
-   * then. Emits nothing if every request fails.
-   */
-  readonly firstAnswerAt$ = this.pages$.pipe(
-    take(1),
-    map(({ answeredAt }) => answeredAt),
-  );
+  /** Where the first load started. */
+  private oldest?: Date;
 
   readonly edits = computed(() => this.loaded().flatMap(({ edits }) => edits));
   readonly places = computed(() => this.loaded().flatMap(({ places }) => places));
   /** Articles whose place, or lack of one, is already known. */
   readonly articleKeys = computed(() => new Set(this.edits().map(articleKey)));
 
-  private load(language: LanguageCode): Observable<Loaded> {
-    const since = new Date(Date.now() - LOAD_MINUTES * 60_000).toISOString();
+  /**
+   * Loads the last 20 minutes, on opening and after an interruption. Gives the time of Wikipedia's
+   * first answer, by its own clock: the loaded edits are complete until then. Gives nothing if
+   * every request fails.
+   */
+  loadRecent(): Observable<Date | null> {
+    const start = minutesBefore(new Date(), LOAD_MINUTES);
+    this.oldest ??= start;
+    return this.load(start).pipe(
+      take(1),
+      map(({ answeredAt }) => answeredAt),
+    );
+  }
+
+  /** Loads the 20 minutes before those loaded on opening, for when there is little to show. */
+  loadEarlier(): void {
+    if (this.oldest) this.load(minutesBefore(this.oldest, LOAD_MINUTES), this.oldest);
+  }
+
+  private load(start: Date, end?: Date): Observable<Loaded> {
+    const pages$ = from(Object.keys(LANGUAGES) as LanguageCode[]).pipe(
+      mergeMap((language) => this.loadLanguage(language, query(start, end))),
+      shareReplay(),
+    );
+    this.loads.next(pages$);
+    return pages$;
+  }
+
+  private loadLanguage(language: LanguageCode, params: Record<string, string>): Observable<Loaded> {
     const request = (next: Record<string, string> = {}) =>
       this.wikipedia
-        .get<RecentChangesResponse>(`${language}.wikipedia.org`, { ...query(since), ...next })
+        .get<RecentChangesResponse>(`${language}.wikipedia.org`, { ...params, ...next })
         .pipe(retry(1));
 
     return request().pipe(
@@ -83,9 +105,17 @@ export class RecentEditsService {
   }
 }
 
+function minutesBefore(time: Date, minutes: number): Date {
+  return new Date(time.getTime() - minutes * 60_000);
+}
+
 /** Asks for the edits (`rc…`) and the coordinates of the same articles (`grc…`) in one request. */
-function query(since: string): Record<string, string> {
+function query(start: Date, end?: Date): Record<string, string> {
+  // Wikipedia lists the newest edits first, so its "end" is our start.
+  const rcend = start.toISOString();
+  const rcstart = end?.toISOString();
   return {
+    ...(rcstart && { rcstart, grcstart: rcstart }),
     action: 'query',
     curtimestamp: '1',
     list: 'recentchanges',
@@ -94,13 +124,13 @@ function query(since: string): Record<string, string> {
     rcshow: '!bot',
     rctype: 'edit|new',
     rclimit: 'max',
-    rcend: since,
+    rcend,
     generator: 'recentchanges',
     grcnamespace: '0',
     grcshow: '!bot',
     grctype: 'edit|new',
     grclimit: 'max',
-    grcend: since,
+    grcend: rcend,
     prop: 'coordinates|pageprops',
     colimit: 'max',
     ppprop: 'wikibase_item',

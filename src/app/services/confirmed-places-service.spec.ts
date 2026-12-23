@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource, fakePlayback, fakeRecentEdits } from '../../testing';
+import { fakeFeed, fakePlayback, fakeRecentEdits } from '../../testing';
 import { articleKey } from '../models/article';
 import { Place } from '../models/place';
 import { ConfirmedPlacesService } from './confirmed-places-service';
@@ -26,7 +26,6 @@ describe('ConfirmedPlacesService', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('EventSource', FakeEventSource);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     found.set(new Map());
     recent = fakeRecentEdits();
@@ -35,6 +34,7 @@ describe('ConfirmedPlacesService', () => {
         provideHttpClientTesting(),
         recent.provider,
         fakePlayback().provider,
+        fakeFeed().provider,
         { provide: CoordinatesService, useValue: { placeByArticle: found } },
       ],
     });
@@ -45,7 +45,6 @@ describe('ConfirmedPlacesService', () => {
   afterEach(() => {
     http.verify();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

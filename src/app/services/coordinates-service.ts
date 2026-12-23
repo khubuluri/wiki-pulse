@@ -10,6 +10,7 @@ import {
   groupBy,
   map,
   mergeMap,
+  retry,
   scan,
   timer,
 } from 'rxjs';
@@ -24,6 +25,9 @@ import { WikipediaClient } from './wikipedia-client';
 /** How long titles wait, so that one request covers many of them. */
 const BATCH_WINDOW_MS = 15_000;
 const MAX_TITLES_PER_REQUEST = 50;
+/** A failed lookup is tried twice more, so that a short loss of connection does not lose places. */
+const RETRY_MS = 30_000;
+const MAX_RETRIES = 2;
 
 /** Finds the places that edited articles are about. */
 @Injectable({ providedIn: 'root' })
@@ -75,6 +79,7 @@ export class CoordinatesService {
     };
 
     return this.wikipedia.get<CoordinatesResponse>(`${language}.wikipedia.org`, params).pipe(
+      retry({ count: MAX_RETRIES, delay: RETRY_MS }),
       map((response) => toPlaces(response, language)),
       catchError((error: unknown) => {
         console.error(`Coordinate lookup failed for ${language}`, error);

@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { FakeEventSource, fakeRecentEdits } from '../../testing';
+import { fakeFeed, fakeRecentEdits } from '../../testing';
 import { LANGUAGES, LanguageCode } from '../models/language';
 import { CoordinatesService } from './coordinates-service';
 
@@ -16,25 +16,25 @@ const page = (title: string, wikidataId?: string) => ({
 describe('CoordinatesService', () => {
   let service: CoordinatesService;
   let http: HttpTestingController;
-  let source: FakeEventSource;
+  let source: ReturnType<typeof fakeFeed>;
   let recent: ReturnType<typeof fakeRecentEdits>;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('EventSource', FakeEventSource);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     recent = fakeRecentEdits();
-    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), recent.provider] });
+    source = fakeFeed();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), recent.provider, source.provider],
+    });
     service = TestBed.inject(CoordinatesService);
     http = TestBed.inject(HttpTestingController);
-    source = FakeEventSource.last;
   });
 
   afterEach(() => {
     http.verify();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -76,7 +76,7 @@ describe('CoordinatesService', () => {
       expect(lookups.map((lookup) => titlesIn(lookup)?.length)).toEqual([50, 10]);
     });
 
-    it('gives titles ten seconds to collect, starting with the first', () => {
+    it('gives titles 15 seconds to collect, starting with the first', () => {
       vi.advanceTimersByTime(7_000);
       source.sendEdit('Tbilisi');
       expect(lookupsAfter(BATCH_WINDOW_MS - 1)).toEqual([]);
@@ -168,10 +168,25 @@ describe('CoordinatesService', () => {
       expect(requests).toBeLessThanOrEqual(45);
     });
 
-    it('keeps going after a failed lookup, and retries an article when it is edited again', () => {
+    it('tries a failed lookup again after 30 seconds', () => {
       source.sendEdit('Tbilisi');
       nextLookup().flush('Broken', { status: 500, statusText: 'Server Error' });
-      expect(lookupsAfter(60_000)).toEqual([]);
+      expect(lookupsAfter(29_999)).toEqual([]);
+
+      const [again] = lookupsAfter(1);
+      expect(titlesIn(again)).toEqual(['Tbilisi']);
+      again.flush({ query: { pages: [page('Tbilisi', 'Q994')] } });
+      expect(places()).toHaveLength(1);
+    });
+
+    it('gives up after three failures, until the article is edited again', () => {
+      source.sendEdit('Tbilisi');
+      let [lookup] = lookupsAfter(BATCH_WINDOW_MS);
+      for (let failures = 1; failures <= 3; failures++) {
+        lookup.flush('Broken', { status: 500, statusText: 'Server Error' });
+        [lookup] = lookupsAfter(30_000);
+      }
+      expect(lookup).toBeUndefined();
 
       source.sendEdit('Tbilisi');
       const retry = nextLookup();

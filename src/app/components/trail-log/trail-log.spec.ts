@@ -17,11 +17,12 @@ const group = (editor: string, ...minutesAgo: number[]): Trail => ({
 describe('TrailLog', () => {
   let fixture: ComponentFixture<TrailLog>;
   const now = signal(new Date(NOW));
+  const keepMs = signal(15 * 60_000);
 
   beforeEach(() => {
     now.set(new Date(NOW));
     const groups = [group('aaaa-1', 9, 8, 5), group('bbbb-2', 4, 1), group('cccc-3', 16)];
-    const trailService = { groups: signal(groups), placedEdits: signal([]), now };
+    const trailService = { groups: signal(groups), placedEdits: signal([]), now, keepMs };
     TestBed.configureTestingModule({
       providers: [{ provide: TrailService, useValue: trailService }],
     });

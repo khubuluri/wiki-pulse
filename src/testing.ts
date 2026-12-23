@@ -1,10 +1,11 @@
 import { computed, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { LanguageCode } from './app/models/language';
 import { Place } from './app/models/place';
 import { WikiEdit } from './app/models/wiki-edit';
+import { EditFeedService } from './app/services/edit-feed-service';
 import { PlaybackService } from './app/services/playback-service';
-import { RecentChange } from './app/services/recent-change';
+import { RecentChange, toHumanArticleEdit } from './app/services/recent-change';
 import { RecentEditsService } from './app/services/recent-edits-service';
 
 export function recentChange(overrides: Partial<RecentChange> = {}): RecentChange {
@@ -24,15 +25,18 @@ export function recentChange(overrides: Partial<RecentChange> = {}): RecentChang
 }
 
 /** Stands in for the edits loaded when the page opens. Empty until a test fills it. */
-export function fakeRecentEdits(firstAnswerAt$: Observable<Date | null> = of(null)) {
+export function fakeRecentEdits(loadRecent: () => Observable<Date | null> = () => of(null)) {
   const edits = signal<readonly WikiEdit[]>([]);
   const places = signal<readonly Place[]>([]);
   const articleKeys = signal<ReadonlySet<string>>(new Set());
+  /** How often a test's code asked for the 20 minutes before. */
+  const earlierLoads = signal(0);
+  const loadEarlier = () => earlierLoads.update((count) => count + 1);
   const provider = {
     provide: RecentEditsService,
-    useValue: { edits, places, articleKeys, firstAnswerAt$ },
+    useValue: { edits, places, articleKeys, loadRecent, loadEarlier },
   };
-  return { edits, places, articleKeys, provider };
+  return { edits, places, articleKeys, earlierLoads, provider };
 }
 
 /** Stands in for the reveal of the loaded edits. Live from the start, unless a test says otherwise. */
@@ -42,14 +46,29 @@ export function fakePlayback() {
   return { playhead, provider: { provide: PlaybackService, useValue: { playhead, isLive } } };
 }
 
+/** Stands in for the live feed, for tests that are not about the connection. */
+export function fakeFeed() {
+  const edits$ = new Subject<WikiEdit>();
+  let sent = 0;
+  const send = (change: RecentChange) => {
+    const edit = toHumanArticleEdit(change);
+    if (edit) edits$.next(edit);
+  };
+  const sendEdit = (title: string, language: LanguageCode = 'en', user = 'Example username') =>
+    send(recentChange({ title, user, wiki: `${language}wiki`, revision: { new: ++sent } }));
+  return { send, sendEdit, provider: { provide: EditFeedService, useValue: { edits$ } } };
+}
+
 /** Stands in for the browser's EventSource. */
 export class FakeEventSource {
+  static readonly CLOSED = 2;
   static last: FakeEventSource;
   static opened = 0;
 
   onopen?: () => void;
   onerror?: () => void;
   onmessage?: (event: { data: string }) => void;
+  readyState = 1;
   closed = false;
   private sent = 0;
 

@@ -13,9 +13,9 @@ export function findTrails(edits: readonly PlacedEdit[], minPlaces = MIN_PLACES)
   );
 }
 
-/** A trail stays lit until its newest place is more than 15 minutes old. */
-export function isLit({ stops }: Trail, now: Date): boolean {
-  return stops.some(({ time }) => now.getTime() - time.getTime() <= MAX_GAP_MS);
+/** A trail stays lit until its newest place is too old, normally more than 15 minutes. */
+export function isLit({ stops }: Trail, now: Date, keepMs = MAX_GAP_MS): boolean {
+  return stops.some(({ time }) => now.getTime() - time.getTime() <= keepMs);
 }
 
 function groupByEditor(edits: readonly PlacedEdit[]): Map<string, PlacedEdit[]> {
