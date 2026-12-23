@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.6b done · next task: 1.6c
+**Status:** Phase 1 (Trails) · 1.6d done · next task: 1.6e
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -44,9 +44,11 @@ Branch: `phase-1-trails`
     - Done: tests cover growing, and lines that cross the Pacific the short way.
     - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
   - [x] **1.6b Disappearing.** Trails and dots leave the map after 15 minutes without a new place, measured from the newest edit, so a visitor's wrong clock does not matter.
-  - [ ] **1.6c Reveal.** Loaded edits play in order over about 10 seconds, labelled "Last 20 minutes", then "Live".
+  - [x] **1.6c Reveal.** Loaded edits play in order over about 10 seconds, labelled "Last 20 minutes", then "Live".
     - Check by eye: if it feels like too much at once, try loading 10 minutes instead of 20.
-  - [ ] **1.6d Clean up.** Remove the temporary side panel.
+  - [x] **1.6d One line at a time.** All lines together were a tangle, so the map shows only coloured dots. Pointing at or tapping a dot shows that trail's line, gives its dots a soft glow, and dims the rest.
+  - [ ] **1.6e Automatic highlight.** While nobody touches the map, one trail lights up for a few seconds, then the next.
+  - The temporary side panel stays until Phase 2, where it becomes the list of trails.
 - [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
   - Done: an article with coordinates but none in Wikidata gets no dot and joins no trail.
 - [ ] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.
@@ -67,15 +69,16 @@ Branch: `phase-1-trails`
 ## Phase 2: Sentences
 - [ ] Fetch place types and countries for trails only
 - [ ] Build sentences from templates, with correct plurals and country names
-- [ ] Live list beside the map: specific sentences first, vague ones last or hidden
+- [ ] Live list beside the map, replacing the temporary side panel: specific sentences first, vague ones last or hidden
 - [ ] Click a sentence to fly to its trail, and highlight the pair
 
 **Done when** every sentence is true and reads naturally. **Check by eye:** read 20 sentences aloud.
 
 ## Phase 3: Design
 - [ ] Visual style: colour, type, glow, and a custom map style
-- [ ] Present long trails better: one busy trail can cover the map. Options: fainter long jumps, curved lines, or only the newest places
-- [ ] Motion for new places, and trails that dim gradually, with a reduced-motion version
+- [ ] Present long trails better, for example with curved lines
+- [ ] Draw a trail's route step by step, from place to place, when it is picked from the list
+- [ ] Motion: new places appear as small pulses, highlighting fades in softly, and trails that dim gradually, with a reduced-motion version
 - [ ] Mobile layout, keyboard use, and loading, empty and error states
 
 **Done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.

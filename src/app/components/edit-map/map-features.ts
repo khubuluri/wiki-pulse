@@ -3,38 +3,58 @@ import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
 
+interface DotProperties {
+  readonly placeId: string;
+  /** The colour of the trail that the place is part of, if any. */
+  readonly color?: string;
+  readonly highlighted: boolean;
+  /** Steps back while another trail is highlighted. */
+  readonly dimmed: boolean;
+}
+
 /** One dot per place, in the colour of its trail if it is part of one. */
 export function toDots(
   places: readonly Place[],
   trails: readonly Trail[],
-): FeatureCollection<Point, { color?: string }> {
+  highlighted?: Trail,
+): FeatureCollection<Point, DotProperties> {
+  // A place can be in several trails. The last one decides its colour, so the highlighted one goes last.
   const colors = new Map(
-    trails.flatMap(({ editor, stops }) =>
+    [...trails, ...(highlighted ? [highlighted] : [])].flatMap(({ editor, stops }) =>
       stops.map(({ place }) => [place.id, trailColor(editor)] as const),
     ),
   );
+  const highlightedIds = new Set(highlighted?.stops.map(({ place }) => place.id));
 
   return {
     type: 'FeatureCollection',
     features: places.map(({ id, longitude, latitude }) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [longitude, latitude] },
-      properties: { color: colors.get(id) },
+      properties: {
+        placeId: id,
+        color: colors.get(id),
+        highlighted: highlightedIds.has(id),
+        dimmed: highlighted !== undefined && !highlightedIds.has(id),
+      },
     })),
   };
 }
 
-/** One line per trail, through its places in time order. */
-export function toLines(
-  trails: readonly Trail[],
-): FeatureCollection<LineString, { color: string }> {
+/** A line through the places of a trail in time order, or nothing without a trail. */
+export function toLine(trail?: Trail): FeatureCollection<LineString, { color: string }> {
+  if (!trail) return { type: 'FeatureCollection', features: [] };
+
+  const coordinates = shortestPath(trail.stops.map(({ place }) => place));
   return {
     type: 'FeatureCollection',
-    features: trails.map(({ editor, stops }) => ({
-      type: 'Feature',
-      geometry: { type: 'LineString', coordinates: shortestPath(stops.map(({ place }) => place)) },
-      properties: { color: trailColor(editor) },
-    })),
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates },
+        properties: { color: trailColor(trail.editor) },
+      },
+    ],
   };
 }
 
