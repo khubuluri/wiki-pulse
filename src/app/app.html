@@ -10,7 +10,10 @@
       <app-edit-map [places]="places()" />
     }
   </section>
-  <section class="latest" aria-label="Latest edits">
+  <section class="panel" aria-label="Trails">
+    <app-trail-log />
+  </section>
+  <section class="panel" aria-label="Latest edits">
     <app-edit-list [edits]="feed.latest()" />
   </section>
 </main>

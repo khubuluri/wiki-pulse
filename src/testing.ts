@@ -8,6 +8,7 @@ export function recentChange(overrides: Partial<RecentChange> = {}): RecentChang
     type: 'edit',
     namespace: 0,
     bot: false,
+    user: 'Example username',
     title: 'Tbilisi',
     title_url: 'https://en.wikipedia.org/wiki/Tbilisi',
     ...overrides,
@@ -32,10 +33,15 @@ export class FakeEventSource {
     this.onmessage?.({ data: JSON.stringify(change) });
   }
 
-  sendEdit(title: string, language: LanguageCode = 'en'): void {
+  sendEdit(title: string, language: LanguageCode = 'en', user = 'Example username'): void {
     const id = `event-${this.sent++}`;
     this.send(
-      recentChange({ title, wiki: `${language}wiki`, meta: { id, dt: '2026-12-22T15:00:00Z' } }),
+      recentChange({
+        title,
+        user,
+        wiki: `${language}wiki`,
+        meta: { id, dt: '2026-12-22T15:00:00Z' },
+      }),
     );
   }
 

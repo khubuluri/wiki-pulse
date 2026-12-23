@@ -1,10 +1,11 @@
 import { recentChange } from '../../testing';
-import { toHumanArticleEdit } from './recent-change';
+import { RecentChange, toHumanArticleEdit } from './recent-change';
 
 describe('toHumanArticleEdit', () => {
   it('keeps a human edit to a Wikipedia article', () => {
     expect(toHumanArticleEdit(recentChange())).toEqual({
       id: 'event-1',
+      editor: expect.any(String),
       language: 'en',
       title: 'Tbilisi',
       url: 'https://en.wikipedia.org/wiki/Tbilisi',
@@ -14,6 +15,19 @@ describe('toHumanArticleEdit', () => {
 
   it('knows which language was edited', () => {
     expect(toHumanArticleEdit(recentChange({ wiki: 'kawiki' }))?.language).toBe('ka');
+  });
+
+  it('never lets the username through', () => {
+    const user = 'Example username';
+    expect(JSON.stringify(toHumanArticleEdit(recentChange({ user })))).not.toContain(user);
+  });
+
+  it('gives an editor one ID in every language, and other editors different ones', () => {
+    const editorOf = (overrides: Partial<RecentChange>) =>
+      toHumanArticleEdit(recentChange(overrides))?.editor;
+
+    expect(editorOf({ user: 'A', wiki: 'frwiki' })).toBe(editorOf({ user: 'A' }));
+    expect(editorOf({ user: 'B' })).not.toBe(editorOf({ user: 'A' }));
   });
 
   it('keeps new articles', () => {
@@ -27,6 +41,7 @@ describe('toHumanArticleEdit', () => {
     ['talk pages', { namespace: 1 }],
     ['category changes', { type: 'categorize' }],
     ['log entries', { type: 'log' }],
+    ['edits with a hidden editor', { user: undefined }],
     ['canary events', { meta: { id: 'x', domain: 'canary', dt: '2026-12-22T15:00:00Z' } }],
   ])('drops %s', (_, overrides) => {
     expect(toHumanArticleEdit(recentChange(overrides))).toBeNull();

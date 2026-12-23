@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.2 done · next task: 1.3
+**Status:** Phase 1 (Trails) · 1.2 done, and live trails show as text in a side panel · next task: finish 1.3 (revision IDs)
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -33,13 +33,14 @@ Branch: `phase-1-trails`
   - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
 - [ ] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
   - Done: a test proves no username leaves that one function.
+  - So far: editors are private and tested. Revision IDs are still to do.
 - [ ] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
   - Live calls carry the repo address in the `Api-User-Agent` header. The browser's permission requests count towards the 48.
   - Done: tests prove each limit, and that calls made while opening have no extra header. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
 - [ ] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
   - Done: tests cover several pages of results, and one language failing without losing the others.
   - Check by eye: the map fills with dots within a few seconds of opening.
-- [ ] **1.6 Draw trails, simply.** A plain line through each trail's places in time order. Single edits are faint dots. Both disappear after 15 minutes without a new place.
+- [ ] **1.6 Draw trails, simply.** A plain line through each trail's places in time order. Single edits are faint dots. Both disappear after 15 minutes without a new place. Remove the temporary side panel.
   - Done: tests cover growing, disappearing, and lines that cross the Pacific the short way.
   - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
 - [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.

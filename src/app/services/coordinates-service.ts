@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, catchError, exhaustMap, interval, map, scan, timeout } from 'rxjs';
 import { Article, articleKey } from '../models/article';
@@ -35,15 +35,18 @@ export class CoordinatesService {
   private readonly queues = new Map<LanguageCode, Queue>();
   private pausedUntil = 0;
 
-  /** One entry per place, however many languages edit it. */
-  readonly places = toSignal(
+  /** The place each article is about, by article key. Articles without a place are left out. */
+  readonly placeByArticle = toSignal(
     interval(TICK_MS).pipe(
       // Ticks that arrive during a request are skipped, so requests never overlap.
       exhaustMap(() => this.lookUpNextBatch()),
-      scan(addNewPlaces, []),
+      scan(addPlaces, new Map<string, Place>()),
     ),
-    { initialValue: [] },
+    { initialValue: new Map<string, Place>() },
   );
+
+  /** One entry per place, however many languages edit it. */
+  readonly places = computed(() => uniquePlaces(this.placeByArticle()));
 
   constructor() {
     inject(EditFeedService)
@@ -130,8 +133,18 @@ export class CoordinatesService {
   }
 }
 
-function addNewPlaces(places: readonly Place[], found: readonly Place[]): readonly Place[] {
-  const known = new Set(places.map(({ id }) => id));
-  const added = found.filter(({ id }) => !known.has(id));
-  return added.length > 0 ? [...places, ...added] : places;
+function addPlaces(
+  known: ReadonlyMap<string, Place>,
+  found: readonly Place[],
+): ReadonlyMap<string, Place> {
+  if (found.length === 0) return known;
+  return new Map([...known, ...found.map((place) => [articleKey(place), place] as const)]);
+}
+
+function uniquePlaces(placeByArticle: ReadonlyMap<string, Place>): readonly Place[] {
+  const byId = new Map<string, Place>();
+  for (const place of placeByArticle.values()) {
+    if (!byId.has(place.id)) byId.set(place.id, place);
+  }
+  return [...byId.values()];
 }
