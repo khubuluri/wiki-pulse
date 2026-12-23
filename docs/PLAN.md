@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.3 done, and live trails show as text in a side panel · next task: 1.4
+**Status:** Phase 1 (Trails) · 1.4 done, and live trails show as text in a side panel · next task: 1.5
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -19,7 +19,8 @@ The project should show strong Angular, data handling, design and testing.
 - **At most 48 API calls in any minute, 3 at a time.** Wikipedia allows browsers 200 a minute, but that limit is new and may change.
 - **Usernames become random IDs as soon as they arrive.** They are public, but we never show, log or store them, and swapping them means we cannot do it by accident. API replies are not cached by the browser. Edits without a visible username are skipped for trails only.
 - **In quiet hours, show earlier trails too.** If fewer than 6 trails are lit on opening, load 20 more minutes, once. Those extra trails are dimmed and marked "earlier" for 15 minutes. Most have already faded, so without this rule the extra load would add only about 2.
-- **The app names itself to Wikipedia with the repo address only,** never a name or email. It does this on live calls, not while the page is opening: the header makes the browser ask permission before every call, which slowed loading from 2.0 to 2.8 seconds.
+- **The app does not send the repo address with its requests.** Wikipedia encourages that but does not require it, and it makes the browser send an extra permission request before every call: about 58 a minute instead of 29. Browsers already tell Wikipedia which site a call comes from.
+- **Loaded edits are revealed over about 10 seconds,** in the order they happened, so visitors see trails form instead of a finished picture. A label says "Last 20 minutes" until it is live. In one test, loading only 5 minutes gave no trails, 10 gave 4 and 20 gave 12.
 - **The main branch is `main`.**
 - **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
 - **11 languages:** the 10 Wikipedias with the most human edits, plus Georgian. Ten more languages added only 8% more places.
@@ -33,13 +34,12 @@ Branch: `phase-1-trails`
   - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
 - [x] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
   - Done: a test proves no username leaves that one function.
-- [ ] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
-  - Live calls carry the repo address in the `Api-User-Agent` header. The browser's permission requests count towards the 48.
-  - Done: tests prove each limit, and that calls made while opening have no extra header. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
+- [x] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
+  - Done: tests prove each limit. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
 - [ ] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
   - Done: tests cover several pages of results, and one language failing without losing the others.
   - Check by eye: the map fills with dots within a few seconds of opening.
-- [ ] **1.6 Draw trails, simply.** A plain line through each trail's places in time order. Single edits are faint dots. Both disappear after 15 minutes without a new place. Remove the temporary side panel.
+- [ ] **1.6 Draw trails, simply.** A plain line through each trail's places in time order. Single edits are faint dots. Both disappear after 15 minutes without a new place. Loaded edits play in order over about 10 seconds, labelled "Last 20 minutes". Remove the temporary side panel.
   - Done: tests cover growing, disappearing, and lines that cross the Pacific the short way.
   - Check by eye: about 10 trails are visible on the world map, and no line crosses the whole map by mistake. A few wrong dots, such as companies, are expected until 1.7.
 - [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.

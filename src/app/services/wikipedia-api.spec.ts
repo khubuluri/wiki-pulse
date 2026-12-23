@@ -24,10 +24,6 @@ describe('toPlaces', () => {
       { id: 'Q994', language: 'en', title: 'Tbilisi', longitude: 44.8, latitude: 41.7 },
     ]);
   });
-
-  it('treats an error inside a successful response as a failure', () => {
-    expect(() => toPlaces({ error: { code: 'ratelimited' } }, 'en')).toThrow(WikipediaApiError);
-  });
 });
 
 describe('rateLimitWait', () => {

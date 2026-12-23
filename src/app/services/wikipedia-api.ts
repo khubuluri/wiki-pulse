@@ -6,8 +6,11 @@ import { Place } from '../models/place';
 /** Wikipedia's advice for when it does not say how long to wait is at least five seconds. */
 const DEFAULT_WAIT_MS = 5_000;
 
-export interface CoordinatesResponse {
+export interface ApiResponse {
   readonly error?: { readonly code: string };
+}
+
+export interface CoordinatesResponse extends ApiResponse {
   readonly query?: {
     readonly pages: readonly {
       readonly title: string;
@@ -29,8 +32,6 @@ export class WikipediaApiError extends Error {
 }
 
 export function toPlaces(response: CoordinatesResponse, language: LanguageCode): Place[] {
-  if (response.error) throw new WikipediaApiError(response.error.code);
-
   return (response.query?.pages ?? []).flatMap(({ title, coordinates, pageprops }) => {
     // Craters on Mars and the Moon have coordinates too.
     const location = coordinates?.find(({ globe }) => globe === 'earth');
