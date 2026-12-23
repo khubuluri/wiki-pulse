@@ -22,7 +22,7 @@ import {
 import { ApiResponse, WikipediaApiError, rateLimitWait } from './wikipedia-api';
 
 /** Our own limit. Wikipedia allows a browser 200 requests a minute, but that may change. */
-const MAX_REQUESTS_PER_MINUTE = 48;
+const MAX_REQUESTS_PER_MINUTE = 60;
 const MINUTE_MS = 60_000;
 /** Wikipedia asks for no more than three requests at once. */
 const MAX_AT_ONCE = 3;

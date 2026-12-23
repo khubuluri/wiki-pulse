@@ -4,7 +4,7 @@ import { FakeEventSource, fakeRecentEdits } from '../../testing';
 import { LANGUAGES, LanguageCode } from '../models/language';
 import { CoordinatesService } from './coordinates-service';
 
-const BATCH_WINDOW_MS = 10_000;
+const BATCH_WINDOW_MS = 15_000;
 
 const EMPTY_RESPONSE = { query: { pages: [] } };
 const page = (title: string, wikidataId?: string) => ({
@@ -140,24 +140,32 @@ describe('CoordinatesService', () => {
   });
 
   describe('limits', () => {
-    it('sends at most 48 requests a minute when every language is busy', () => {
+    /** Edits a new article in every language at this interval, and counts the lookups. */
+    const requestsInOneMinute = (interval: number) => {
       const languages = Object.keys(LANGUAGES) as LanguageCode[];
-      let article = 0;
-      const requestsInOneMinute = () => {
-        let requests = 0;
-        for (let step = 0; step < 240; step++) {
-          for (const language of languages) source.sendEdit(`Article ${article++}`, language);
-          const sent = lookupsAfter(250);
+      let requests = 0;
+      for (let time = 0; time < 60_000; time += interval) {
+        for (const language of languages) source.sendEdit(`Article ${article++}`, language);
+        // Only three are sent at once, so answering some makes room for the next.
+        for (let sent = lookupsAfter(interval); sent.length > 0; sent = lookupsAfter(0)) {
           requests += sent.length;
           sent.forEach((lookup) => lookup.flush(EMPTY_RESPONSE));
         }
-        return requests;
-      };
+      }
+      return requests;
+    };
+    let article = 0;
 
-      requestsInOneMinute(); // The first minute starts slowly, while titles collect.
-      const requests = requestsInOneMinute();
-      expect(requests).toBeGreaterThan(40);
-      expect(requests).toBeLessThanOrEqual(48);
+    it('never sends more than 60 requests a minute, however many edits arrive', () => {
+      requestsInOneMinute(250); // The first minute starts slowly, while titles collect.
+      expect(requestsInOneMinute(250)).toBe(60);
+    });
+
+    it('leaves room for other requests while every language is busy', () => {
+      requestsInOneMinute(1_000);
+      const requests = requestsInOneMinute(1_000);
+      expect(requests).toBeGreaterThan(30);
+      expect(requests).toBeLessThanOrEqual(45);
     });
 
     it('keeps going after a failed lookup, and retries an article when it is edited again', () => {

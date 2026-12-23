@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { articleKey } from '../models/article';
 import { Place } from '../models/place';
 import { PlacedEdit } from '../models/trail';
-import { CoordinatesService } from './coordinates-service';
+import { ConfirmedPlacesService } from './confirmed-places-service';
 import { EditsService } from './edits-service';
 import { PlaybackService } from './playback-service';
 import { MAX_GAP_MS, findTrails, isLit } from './trails';
@@ -12,7 +12,7 @@ import { MAX_GAP_MS, findTrails, isLit } from './trails';
 export class TrailService {
   private readonly allEdits = inject(EditsService).all;
   private readonly playhead = inject(PlaybackService).playhead;
-  private readonly placeByArticle = inject(CoordinatesService).placeByArticle;
+  private readonly placeByArticle = inject(ConfirmedPlacesService).placeByArticle;
 
   private readonly edits = computed(() => {
     const playhead = this.playhead();

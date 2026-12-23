@@ -49,13 +49,24 @@ export class WikipediaApiError extends Error {
 
 export function toPlaces(response: CoordinatesResponse, language: LanguageCode): Place[] {
   return (response.query?.pages ?? []).flatMap(({ title, coordinates, pageprops }) => {
-    // Craters on Mars and the Moon have coordinates too.
-    const location = coordinates?.find(({ globe }) => globe === 'earth');
+    const location = coordinates?.find(isOnEarth);
     if (!location) return [];
 
     const id = pageprops?.wikibase_item ?? articleKey({ language, title });
     return [{ id, language, title, longitude: location.lon, latitude: location.lat }];
   });
+}
+
+/** The titles of the pages that have coordinates. On Wikidata, a title is an ID such as Q994. */
+export function toLocatedTitles(response: CoordinatesResponse): string[] {
+  return (response.query?.pages ?? [])
+    .filter(({ coordinates }) => coordinates?.some(isOnEarth))
+    .map(({ title }) => title);
+}
+
+/** Craters on Mars and the Moon have coordinates too. */
+function isOnEarth({ globe }: { readonly globe: string }): boolean {
+  return globe === 'earth';
 }
 
 export function toEdits(response: RecentChangesResponse, language: LanguageCode): WikiEdit[] {

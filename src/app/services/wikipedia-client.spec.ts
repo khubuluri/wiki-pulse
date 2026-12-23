@@ -68,19 +68,19 @@ describe('WikipediaClient', () => {
     request.flush({});
   });
 
-  it('sends at most 48 requests in any minute', () => {
+  it('sends at most 60 requests in any minute', () => {
     for (let i = 0; i < 20; i++) get('early');
     expect(answerAll()).toBe(20);
 
     vi.advanceTimersByTime(30_000);
-    for (let i = 0; i < 40; i++) get('late');
-    expect(answerAll()).toBe(28);
+    for (let i = 0; i < 50; i++) get('late');
+    expect(answerAll()).toBe(40);
 
-    // The first 20 are a minute old now, which leaves room for the last 12.
+    // The first 20 are a minute old now, which leaves room for the last 10.
     vi.advanceTimersByTime(29_999);
     expect(answerAll()).toBe(0);
     vi.advanceTimersByTime(1);
-    expect(answerAll()).toBe(12);
+    expect(answerAll()).toBe(10);
   });
 
   it('pauses every request for as long as Wikipedia asks, then tries again', () => {

@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.6 done · next task: 1.7
+**Status:** Phase 1 (Trails) · 1.7 done · next task: 1.8
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -13,10 +13,10 @@ The project should show strong Angular, data handling, design and testing.
 - **Browser only, free APIs, nothing saved.** Free to host, and nothing to run or secure.
 - **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
 - **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Editing the same place again does not count, for joining or for fading.
-- **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots.
+- **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots: in one test, 25 of 232 places. A few real ones, such as a barracks, are lost too. If Wikidata fails, places are shown unchecked.
 - **Load the last 20 minutes on opening,** with edits and coordinates in one query per language. Without it, the first trail takes nearly 3 minutes.
 - **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
-- **At most 48 API calls in any minute, 3 at a time.** Wikipedia allows browsers 200 a minute, but that limit is new and may change.
+- **At most 60 API calls in any minute, 3 at a time.** Wikipedia allows browsers 200 a minute, but that limit is new and may change.
 - **Usernames become random IDs as soon as they arrive.** They are public, but we never show, log or store them, and swapping them means we cannot do it by accident. API replies are not cached by the browser. Edits without a visible username are skipped for trails only.
 - **In quiet hours, show earlier trails too.** If fewer than 6 trails are lit on opening, load 20 more minutes, once. Those extra trails are dimmed and marked "earlier" for 15 minutes. Most have already faded, so without this rule the extra load would add only about 2.
 - **The app does not send the repo address with its requests.** Wikipedia encourages that but does not require it, and it makes the browser send an extra permission request before every call: about 58 a minute instead of 29. Browsers already tell Wikipedia which site a call comes from.
@@ -34,7 +34,7 @@ Branch: `phase-1-trails`
   - Done: tests cover 3 places, the same place twice, a 15-minute gap, fading, duplicates and edits arriving out of order.
 - [x] **1.3 Private editors.** Read the editor and revision ID, and swap the username for a random ID straight away.
   - Done: a test proves no username leaves that one function.
-- [x] **1.4 Request budget.** One shared queue for all API calls: 48 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
+- [x] **1.4 Request budget.** One shared queue for all API calls: 60 in any minute, 3 at a time, a 10-second limit, and a pause for Retry-After.
   - Done: tests prove each limit. It replaces today's one call every 1.25 seconds, which would take over 30 seconds to load the page.
 - [x] **1.5 Load the last 20 minutes.** One query per language, following "more results" links.
   - Done: tests cover several pages of results, and one language failing without losing the others.
@@ -51,7 +51,7 @@ Branch: `phase-1-trails`
   - [x] **1.6f Zoom to a trail.** Clicking a trail moves the map smoothly to fit it, so that a small one, such as a few streets in Paris, becomes readable. Clicking an empty part goes back to the world.
     - Check by eye: try a tiny trail and one that crosses the world.
   - The temporary side panel stays until Phase 2, where it becomes the list of trails.
-- [ ] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
+- [x] **1.7 Wikidata check.** Confirm coordinates in batches of 50, for loaded and live places.
   - Done: an article with coordinates but none in Wikidata gets no dot and joins no trail.
 - [ ] **1.8 Join the live feed.** Start it a few seconds before the loaded edits end, and drop repeats.
   - Done: tests prove no gap and no duplicate at the join.

@@ -22,7 +22,7 @@ import { CoordinatesResponse, toPlaces } from './wikipedia-api';
 import { WikipediaClient } from './wikipedia-client';
 
 /** How long titles wait, so that one request covers many of them. */
-const BATCH_WINDOW_MS = 10_000;
+const BATCH_WINDOW_MS = 15_000;
 const MAX_TITLES_PER_REQUEST = 50;
 
 /** Finds the places that edited articles are about. */

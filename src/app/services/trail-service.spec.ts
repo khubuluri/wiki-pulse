@@ -1,10 +1,12 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '../../testing';
+import { ConfirmedPlacesService } from './confirmed-places-service';
+import { CoordinatesService } from './coordinates-service';
 import { TrailService } from './trail-service';
 
 /** Long enough for new titles to be sent to Wikipedia. */
-const LOOKUP_MS = 11_250;
+const LOOKUP_MS = 15_000;
 
 describe('TrailService', () => {
   let service: TrailService;
@@ -19,7 +21,13 @@ describe('TrailService', () => {
     recent = fakeRecentEdits();
     playback = fakePlayback();
     TestBed.configureTestingModule({
-      providers: [provideHttpClientTesting(), recent.provider, playback.provider],
+      providers: [
+        provideHttpClientTesting(),
+        recent.provider,
+        playback.provider,
+        // Confirms every place. The check itself is tested with its own service.
+        { provide: ConfirmedPlacesService, useExisting: CoordinatesService },
+      ],
     });
     service = TestBed.inject(TrailService);
     http = TestBed.inject(HttpTestingController);
