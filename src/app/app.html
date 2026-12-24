@@ -1,16 +1,36 @@
 <header>
   <h1>Wiki Pulse</h1>
-  <p role="status">{{ feed.connected() ? 'connected' : 'disconnected' }}</p>
-  <p>Edits received: {{ feed.count() }}</p>
+  <p>Edits received: {{ edits.receivedCount() }}</p>
 </header>
 
 <main>
-  <section aria-label="Map of edited articles">
+  <section class="map" aria-label="Map of edited articles">
+    <p class="moment" role="status">
+      @if (playback.playhead(); as playhead) {
+        Last 20 minutes
+        @if (trails.now().getTime() > 0) {
+          <span aria-hidden="true">· {{ playhead | date: 'HH:mm' }}</span>
+        }
+      } @else if (!connected()) {
+        Reconnecting…
+      } @else if (trails.isQuiet()) {
+        Quiet hour · last 40 minutes
+      } @else {
+        Live
+      }
+    </p>
     @defer (on immediate) {
-      <app-edit-map [places]="places()" />
+      <app-edit-map
+        [places]="trails.places()"
+        [trails]="trails.trails()"
+        [autoHighlight]="playback.isLive()"
+      />
     }
   </section>
-  <section class="latest" aria-label="Latest edits">
-    <app-edit-list [edits]="feed.latest()" />
+  <section class="panel" aria-label="Trails">
+    <app-trail-log />
+  </section>
+  <section class="panel" aria-label="Latest edits">
+    <app-edit-list [edits]="edits.latest()" />
   </section>
 </main>

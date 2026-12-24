@@ -1,0 +1,32 @@
+<p>Edits at places: {{ placedEditCount() }}</p>
+
+@for (section of sections(); track section.title) {
+  <h2>{{ section.title }} ({{ section.groups.length }})</h2>
+  @for (group of section.groups; track key(group)) {
+    <article>
+      <h3>
+        @if (group.stops.length >= minPlaces) {
+          <span class="swatch" [style.background]="color(group.editor)"></span>
+        }
+        Editor {{ group.editor.slice(0, 4) }}
+        <small>disappears in {{ timeLeft(group) | date: 'mm:ss' : 'UTC' }}</small>
+      </h3>
+      <ol>
+        @for (stop of group.stops; track stop.place.id) {
+          <li>
+            <time [attr.datetime]="stop.time.toISOString()">{{
+              stop.time | date: 'HH:mm:ss'
+            }}</time>
+            <span [attr.lang]="stop.place.language">{{ stop.place.title }}</span>
+            <code
+              >[{{ stop.place.latitude | number: '1.2-2' }},
+              {{ stop.place.longitude | number: '1.2-2' }}]</code
+            >
+          </li>
+        }
+      </ol>
+    </article>
+  } @empty {
+    <p>None yet</p>
+  }
+}

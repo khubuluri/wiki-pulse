@@ -26,6 +26,7 @@ describe('EditList', () => {
     await show([
       {
         id: '2',
+        editor: 'editor-1',
         language: 'ka',
         title: 'ბათუმი',
         url: 'https://ka.wikipedia.org/wiki/ბათუმი',
@@ -33,6 +34,7 @@ describe('EditList', () => {
       },
       {
         id: '1',
+        editor: 'editor-1',
         language: 'en',
         title: 'Tbilisi',
         url: 'https://en.wikipedia.org/wiki/Tbilisi',

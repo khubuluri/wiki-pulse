@@ -1,0 +1,35 @@
+h2 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+small {
+  font-weight: normal;
+}
+
+article {
+  margin-bottom: 0.75rem;
+}
+
+ol {
+  margin: 0;
+  padding-left: 1.5rem;
+  font-size: 0.875rem;
+}
+
+time,
+span {
+  margin-right: 0.5rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
