@@ -131,6 +131,15 @@ describe('RecentEditsService', () => {
     expect(service.edits()).toHaveLength(22);
   });
 
+  it('forgets edits, but not what it knows about their articles', () => {
+    answerAll((request) => request.flush(reply('Tbilisi', 1)));
+    service.forget(new Set(ids().slice(1)));
+
+    expect(ids()).toEqual(['en:1']);
+    expect(service.places()).toHaveLength(11);
+    expect(service.articleKeys()).toContain('ka:Tbilisi');
+  });
+
   it('can load the 20 minutes before the first ones', () => {
     answerAll((request) => request.flush({}));
     vi.setSystemTime(new Date('2026-12-23T13:00:00Z'));

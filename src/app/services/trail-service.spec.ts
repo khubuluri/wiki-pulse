@@ -99,6 +99,39 @@ describe('TrailService', () => {
     expect(titles()[0]).toHaveLength(1);
   });
 
+  it('gives the map the same lists until something on them changes', () => {
+    const send = (title: string, minute: number, revision: number, user = 'A') =>
+      source.send(
+        recentChange({
+          title,
+          user,
+          revision: { new: revision },
+          timestamp: Date.parse('2026-12-23T10:00:00Z') / 1000 + minute * 60,
+        }),
+      );
+    ['Tbilisi', 'Batumi', 'Gori'].forEach((title, i) => send(title, i + 1, i + 1));
+    send('Kutaisi', 1, 4, 'B');
+    findPlaces(
+      ...['Tbilisi', 'Batumi', 'Gori', 'Kutaisi'].map((title) => ({ title, wikidataId: title })),
+    );
+    const trails = service.trails();
+    const places = service.places();
+    expect(trails).toHaveLength(1);
+    expect(places).toHaveLength(4);
+
+    send('Albert Einstein', 4, 5, 'C');
+    send('Tbilisi', 4, 6);
+    expect(service.trails()).toBe(trails);
+    expect(service.places()).toBe(places);
+
+    // A place that is already on the map joins the trail.
+    send('Kutaisi', 5, 7);
+    expect(service.trails()[0].stops).toHaveLength(4);
+    // An edit arrives late, and moves the start of the trail.
+    send('Tbilisi', 0, 8);
+    expect(service.trails()[0].stops[0].time).toEqual(new Date('2026-12-23T10:00:00Z'));
+  });
+
   describe('what is on the map', () => {
     const START = Date.parse('2026-12-23T10:00:00Z');
     /** Loads edits to places, each at this many minutes after the start. */
@@ -152,7 +185,7 @@ describe('TrailService', () => {
           id: `P${i}`,
           editor: `E${i % count}`,
         }));
-      const old = [0, 1, 2].map((i) => ({ at: i - 30, id: `Old${i}`, editor: 'Old' }));
+      const old = [0, 1, 2].map((i) => ({ at: i - 20, id: `Old${i}`, editor: 'Old' }));
       playback.playhead.set(new Date(START));
       load(...old, ...trails(3));
       TestBed.tick();
@@ -170,6 +203,42 @@ describe('TrailService', () => {
       TestBed.tick();
       expect(service.isQuiet()).toBe(false);
       expect(recent.earlierLoads()).toBe(1);
+    });
+
+    it('shows only the newest trail of an editor in a quiet hour', () => {
+      load(...[0, 1, 2, 20, 21, 22].map((at) => ({ at, id: `P${at}` })));
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(true);
+      const stops = service.trails().map((shown) => shown.stops.map(({ place }) => place.id));
+      expect(stops).toEqual([['P20', 'P21', 'P22']]);
+      expect(placeIds()).toHaveLength(6);
+    });
+
+    it('forgets edits after 25 minutes, but never part of a trail', () => {
+      // Without edits when the page opens, it is not a quiet hour.
+      TestBed.tick();
+      const long = [0, 10, 20, 30, 40].map((at) => ({ at, id: `P${at}` }));
+      load(...long, { at: 14, id: 'Old', editor: 'B' }, { at: 15, id: 'Newer', editor: 'C' });
+      TestBed.tick();
+
+      expect(recent.edits().map(({ title }) => title)).toEqual([
+        ...long.map(({ id }) => id),
+        'Newer',
+      ]);
+      expect(service.trails()[0].stops).toHaveLength(5);
+    });
+
+    it('forgets edits after 45 minutes in a quiet hour', () => {
+      load({ at: 0, id: 'Kyoto' });
+      TestBed.tick();
+      expect(service.isQuiet()).toBe(true);
+      load(
+        { at: 0, id: 'Old', editor: 'A' },
+        { at: 1, id: 'Newer', editor: 'B' },
+        { at: 46, id: 'Newest', editor: 'C' },
+      );
+      TestBed.tick();
+      expect(recent.edits().map(({ title }) => title)).toEqual(['Newer', 'Newest']);
     });
 
     it('does not look further back with four trails', () => {

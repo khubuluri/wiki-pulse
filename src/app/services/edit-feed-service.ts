@@ -35,7 +35,7 @@ const MAX_SILENCE_MS = 30_000;
 /** The wait before trying again. It doubles after each failure, up to a minute. */
 const RETRY_MS = 5_000;
 const MAX_RETRY_MS = 60_000;
-/** How long a tab is hidden before the feed pauses. It uses about 3 MB a minute. */
+/** How long a tab is hidden before the feed pauses. It uses about 4 MB a minute. */
 const HIDDEN_MS = 60_000;
 
 /** Live human edits to Wikipedia articles in the languages we follow. */

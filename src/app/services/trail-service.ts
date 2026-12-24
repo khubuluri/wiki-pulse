@@ -1,11 +1,13 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { endWith, filter, map, switchMap, take, takeWhile, tap } from 'rxjs';
 import { articleKey } from '../models/article';
 import { Place } from '../models/place';
-import { PlacedEdit } from '../models/trail';
+import { PlacedEdit, Trail } from '../models/trail';
+import { WikiEdit } from '../models/wiki-edit';
 import { ConfirmedPlacesService } from './confirmed-places-service';
 import { EditsService } from './edits-service';
+import { findOldEdits } from './old-edits';
 import { PlaybackService } from './playback-service';
 import { RecentEditsService } from './recent-edits-service';
 import { MAX_GAP_MS, findTrails, isLit } from './trails';
@@ -14,11 +16,14 @@ import { MAX_GAP_MS, findTrails, isLit } from './trails';
 const MIN_TRAILS = 4;
 /** In quiet hours, trails stay this long after their last new place instead of 15 minutes. */
 const QUIET_KEEP_MS = 35 * 60_000;
+/** Edits are kept in memory this much longer than on the map, in case their place is found late. */
+const SPARE_MS = 10 * 60_000;
 
 /** Joins edits with the places they are about, and finds what is happening now. */
 @Injectable({ providedIn: 'root' })
 export class TrailService {
-  private readonly allEdits = inject(EditsService).all;
+  private readonly editsService = inject(EditsService);
+  private readonly allEdits = this.editsService.all;
   private readonly playback = inject(PlaybackService);
   private readonly recent = inject(RecentEditsService);
   private readonly placeByArticle = inject(ConfirmedPlacesService).placeByArticle;
@@ -75,18 +80,59 @@ export class TrailService {
   /** How long trails and places stay after their last edit. */
   readonly keepMs = computed(() => (this.isQuiet() ? QUIET_KEEP_MS : MAX_GAP_MS));
 
-  readonly trails = computed(() =>
-    this.allTrails().filter((trail) => isLit(trail, this.now(), this.keepMs())),
+  /**
+   * The lit trails. In a quiet hour an editor can have two, and then only the newest is shown.
+   * Most edits change neither these nor the places, and then the map is not drawn again.
+   */
+  readonly trails = computed<readonly Trail[]>(
+    () => {
+      const lit = this.allTrails().filter((trail) => isLit(trail, this.now(), this.keepMs()));
+      return [...new Map(lit.map((trail) => [trail.editor, trail])).values()];
+    },
+    { equal: (a, b) => isSameList(a, b, isSameTrail) },
   );
 
   /** Every editor's places, including those with too few for a trail yet. */
   readonly groups = computed(() => findTrails(this.placedEdits(), 1));
 
   /** Places in a lit trail, and any others edited recently. Each appears once. */
-  readonly places = computed<readonly Place[]>(() => {
-    const oldest = this.now().getTime() - this.keepMs();
-    const recent = this.editsAtPlaces().filter(({ time }) => time.getTime() >= oldest);
-    const shown = [...this.trails().flatMap(({ stops }) => stops), ...recent];
-    return [...new Map(shown.map(({ place }) => [place.id, place])).values()];
-  });
+  readonly places = computed<readonly Place[]>(
+    () => {
+      const oldest = this.now().getTime() - this.keepMs();
+      const recent = this.editsAtPlaces().filter(({ time }) => time.getTime() >= oldest);
+      const shown = [...this.trails().flatMap(({ stops }) => stops), ...recent];
+      return [...new Map(shown.map(({ place }) => [place.id, place])).values()];
+    },
+    { equal: (a, b) => isSameList(a, b, Object.is) },
+  );
+
+  private readonly minute = computed(() => Math.floor(this.now().getTime() / 60_000));
+
+  constructor() {
+    toObservable(this.minute)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.forgetOldEdits());
+  }
+
+  private forgetOldEdits(): void {
+    const oldest = new Date(this.now().getTime() - this.keepMs() - SPARE_MS);
+    const placeByArticle = this.placeByArticle();
+    const isAtPlace = (edit: WikiEdit) => placeByArticle.has(articleKey(edit));
+    this.editsService.forget(findOldEdits(this.allEdits(), isAtPlace, oldest));
+  }
+}
+
+function isSameList<T>(a: readonly T[], b: readonly T[], isSame: (a: T, b: T) => boolean): boolean {
+  return a.length === b.length && a.every((item, index) => isSame(item, b[index]));
+}
+
+function isSameTrail(a: Trail, b: Trail): boolean {
+  return (
+    a.editor === b.editor &&
+    isSameList(
+      a.stops,
+      b.stops,
+      (one, other) => one.place === other.place && one.time.getTime() === other.time.getTime(),
+    )
+  );
 }

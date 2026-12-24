@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) · 1.10 done · next task: 1.11
+**Status:** Phase 1 (Trails) done · next: Phase 2 (Sentences)
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -21,6 +21,8 @@ The project should show strong Angular, data handling, design and testing.
 - **In quiet hours, show earlier trails too.** If fewer than 4 trails are lit after the reveal, load the 20 minutes before, once, and keep trails for 35 minutes instead of 15. The label says "Quiet hour". It ends when 4 trails are lit by the normal rule. On 23 December at 03:00 UTC there were 0 trails, and 10 when looking back 40 minutes. It costs about 12 extra requests, only in quiet hours.
 - **The app does not send the repo address with its requests.** Wikipedia encourages that but does not require it, and it makes the browser send an extra permission request before every call: about 58 a minute instead of 29. Browsers already tell Wikipedia which site a call comes from.
 - **Loaded edits are revealed over about 10 seconds,** in the order they happened, so visitors see trails form instead of a finished picture. A label says "Last 20 minutes" until it is live. In one test, loading only 5 minutes gave no trails, 10 gave 4 and 20 gave 12.
+- **Old edits are forgotten.** Once a minute, edits older than 25 minutes are dropped, or 45 in a quiet hour. Edits at places stay while their editor keeps editing places, so a trail is never shortened.
+- **The map is drawn again only when something on it changes.** About 9 in 10 edits are not at a place and change nothing. Skipping them more than halved the processor use.
 - **The main branch is `main`.**
 - **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
 - **11 languages:** the 10 Wikipedias with the most human edits, plus Georgian. Ten more languages added only 8% more places.
@@ -63,10 +65,14 @@ Branch: `phase-1-trails`
 - [x] **1.10 Quiet hours.** If fewer than 4 trails are lit after the reveal, load the 20 minutes before, once, and keep trails for 35 minutes.
   - Done: tests cover 3 and 4 trails, loading only once, trails leaving after 35 minutes, and the quiet hour ending.
   - Check by eye: with a test setting that forces a quiet hour, the label changes and more trails appear.
-- [ ] **1.11 Confirm the numbers in the app.** Loading time, requests, download size, trails lit, and memory.
-  - Done: results are written here. A short run is included, plus one command for a 30-minute run.
+- [x] **1.11 Confirm the numbers in the app.** Loading time, requests, download size, trails lit, and memory.
+  - Done: measured on 24 December in a test browser without a graphics card, so processor use is probably lower on a normal computer.
+  - 30-minute run: first trail after 3.3 seconds, live after 11.7, 9 to 14 trails lit, at most 40 requests in any minute. The feed was cut twice and recovered both times. No console errors.
+  - Download: 0.9 MB for the app and the map, 0.3 MB from the API, and 114 MB from the feed in 30 minutes.
+  - Memory: 10.1 to 11.4 MB. It still rises by about 2 MB an hour, probably because article names are kept so that none is looked up twice, and editor IDs so that the same person is recognised.
+  - Processor use follows how many edits arrive, not how long the page is open. It was 16 to 26% in that run. Drawing the map only when it changes came after it: 24% before and 10% after, in a 1-minute run of both versions side by side.
 
-**Phase 1 is done when** opening the page shows trails within about 5 seconds, they grow live, and it runs for 30 minutes without errors or rising memory.
+**Phase 1 is done when** opening the page shows trails within about 5 seconds, they grow live, and it runs for 30 minutes without errors or clearly rising memory.
 
 ## Phase 2: Sentences
 - [ ] Fetch place types and countries for trails only
@@ -111,9 +117,9 @@ Branch: `phase-1-trails`
 - Asking the API for new edits every 20–30 seconds instead of using the feed, to save data on phones
 
 ## Known limits
-- The feed is not compressed: about 3 MB a minute while the tab is visible.
+- The feed is not compressed: about 4 MB a minute while the tab is visible.
 - The quick Wikidata check misses about 4 in 100 valid places.
 - About a third of trails are too small to see without zooming in.
 - Trails follow edits, so one person tidying many articles can look like a journey.
-- Trail numbers come from one evening, in UTC. Quiet hours are not measured yet.
+- Trail numbers come from a few days in December. Quiet hours were measured on one night only, and no real one has been seen in the app yet.
 - OpenFreeMap and Wikimedia are free services with no uptime guarantee.

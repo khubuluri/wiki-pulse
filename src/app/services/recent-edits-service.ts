@@ -1,16 +1,14 @@
-import { Injectable, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
   Observable,
-  Subject,
   catchError,
   expand,
   from,
   map,
   mergeMap,
   retry,
-  scan,
   shareReplay,
   take,
 } from 'rxjs';
@@ -36,22 +34,19 @@ interface Loaded {
 export class RecentEditsService {
   private readonly wikipedia = inject(WikipediaClient);
 
-  private readonly loads = new Subject<Observable<Loaded>>();
-  private readonly loaded = toSignal(
-    this.loads.pipe(
-      mergeMap((pages$) => pages$),
-      scan((all: readonly Loaded[], page) => [...all, page], []),
-    ),
-    { initialValue: [] },
-  );
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly loadedEdits = signal<readonly WikiEdit[]>([]);
+  private readonly loadedPlaces = signal<readonly Place[]>([]);
+  private readonly loadedKeys = signal<ReadonlySet<string>>(new Set());
 
   /** Where the first load started. */
   private oldest?: Date;
 
-  readonly edits = computed(() => this.loaded().flatMap(({ edits }) => edits));
-  readonly places = computed(() => this.loaded().flatMap(({ places }) => places));
+  readonly edits = this.loadedEdits.asReadonly();
+  readonly places = this.loadedPlaces.asReadonly();
   /** Articles whose place, or lack of one, is already known. */
-  readonly articleKeys = computed(() => new Set(this.edits().map(articleKey)));
+  readonly articleKeys = this.loadedKeys.asReadonly();
 
   /**
    * Loads the last 20 minutes, on opening and after an interruption. Gives the time of Wikipedia's
@@ -72,12 +67,21 @@ export class RecentEditsService {
     if (this.oldest) this.load(minutesBefore(this.oldest, LOAD_MINUTES), this.oldest);
   }
 
+  /** Drops these edits. What is known about their articles stays, so none is looked up again. */
+  forget(ids: ReadonlySet<string>): void {
+    this.loadedEdits.update((edits) => edits.filter(({ id }) => !ids.has(id)));
+  }
+
   private load(start: Date, end?: Date): Observable<Loaded> {
     const pages$ = from(Object.keys(LANGUAGES) as LanguageCode[]).pipe(
       mergeMap((language) => this.loadLanguage(language, query(start, end))),
       shareReplay(),
     );
-    this.loads.next(pages$);
+    pages$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ edits, places }) => {
+      this.loadedEdits.update((all) => [...all, ...edits]);
+      this.loadedPlaces.update((all) => [...all, ...places]);
+      this.loadedKeys.update((all) => new Set([...all, ...edits.map(articleKey)]));
+    });
     return pages$;
   }
 

@@ -18,11 +18,15 @@ describe('TrailLog', () => {
   let fixture: ComponentFixture<TrailLog>;
   const now = signal(new Date(NOW));
   const keepMs = signal(15 * 60_000);
+  const groups = signal<readonly Trail[]>([]);
+  const trails = signal<readonly Trail[]>([]);
 
   beforeEach(() => {
     now.set(new Date(NOW));
-    const groups = [group('aaaa-1', 9, 8, 5), group('bbbb-2', 4, 1), group('cccc-3', 16)];
-    const trailService = { groups: signal(groups), placedEdits: signal([]), now, keepMs };
+    const trail = group('aaaa-1', 9, 8, 5);
+    trails.set([trail]);
+    groups.set([trail, group('bbbb-2', 4, 1), group('cccc-3', 16)]);
+    const trailService = { groups, trails, placedEdits: signal([]), now, keepMs };
     TestBed.configureTestingModule({
       providers: [{ provide: TrailService, useValue: trailService }],
     });
@@ -47,8 +51,21 @@ describe('TrailLog', () => {
     fixture.detectChanges();
     expect(textOf('h3')[0]).toBe('Editor aaaa disappears in 09:00');
 
-    now.set(new Date(NOW + 10 * 60_000 + 1_000));
+    trails.set([]);
     fixture.detectChanges();
     expect(textOf('h2')[0]).toBe('Trails (0)');
+  });
+
+  it('can list an editor twice, which happens in a quiet hour', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    groups.set([group('aaaa-1', 14), group('aaaa-1', 2)]);
+    fixture.detectChanges();
+    // Angular compares the entries, and warns about equal ones, when the list changes.
+    groups.set([group('aaaa-1', 14), group('aaaa-1', 1)]);
+    fixture.detectChanges();
+
+    expect(textOf('h2')[2]).toBe('1 of 3 places (2)');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

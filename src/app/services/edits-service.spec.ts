@@ -48,6 +48,19 @@ describe('EditsService', () => {
     expect(latestIds()).toEqual(['en:3', 'en:2', 'en:1']);
   });
 
+  it('forgets loaded and live edits, but still counts them', () => {
+    recent.edits.set([loaded(1), loaded(2)]);
+    [2, 3, 4].forEach(sendLive);
+    expect(service.receivedCount()).toBe(4);
+
+    service.forget(new Set(['en:1', 'en:2', 'en:3']));
+    expect(service.all().map(({ id }) => id)).toEqual(['en:4']);
+    expect(service.receivedCount()).toBe(4);
+
+    sendLive(5);
+    expect(service.receivedCount()).toBe(5);
+  });
+
   it('lists the newest 50, wherever they came from', () => {
     for (let i = 101; i <= 130; i++) sendLive(i);
     recent.edits.set(Array.from({ length: 100 }, (_, i) => loaded(i + 1)));

@@ -10,7 +10,7 @@ export interface PlacedEdit {
 
 /** Different places that one editor worked on, one soon after another. */
 export interface Trail {
-  /** Identifies the trail while it is lit: an editor has at most one lit trail at a time. */
+  /** Identifies the trail while it is shown: only an editor's newest one is. */
   readonly editor: string;
   /** In time order, each place once, with the time of its first edit. */
   readonly stops: readonly TrailStop[];

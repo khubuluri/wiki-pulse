@@ -2,7 +2,7 @@
 
 @for (section of sections(); track section.title) {
   <h2>{{ section.title }} ({{ section.groups.length }})</h2>
-  @for (group of section.groups; track group.editor) {
+  @for (group of section.groups; track key(group)) {
     <article>
       <h3>
         @if (group.stops.length >= minPlaces) {

@@ -32,9 +32,11 @@ export function fakeRecentEdits(loadRecent: () => Observable<Date | null> = () =
   /** How often a test's code asked for the 20 minutes before. */
   const earlierLoads = signal(0);
   const loadEarlier = () => earlierLoads.update((count) => count + 1);
+  const forget = (ids: ReadonlySet<string>) =>
+    edits.update((all) => all.filter(({ id }) => !ids.has(id)));
   const provider = {
     provide: RecentEditsService,
-    useValue: { edits, places, articleKeys, loadRecent, loadEarlier },
+    useValue: { edits, places, articleKeys, loadRecent, loadEarlier, forget },
   };
   return { edits, places, articleKeys, earlierLoads, provider };
 }
