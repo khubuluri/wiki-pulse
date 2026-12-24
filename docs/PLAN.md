@@ -108,7 +108,7 @@ Branch: `phase-1-trails`
 
 ## Phase 6: Release
 - [ ] GitHub Pages
-- [ ] README with a GIF, the main decisions, and known limits
+- [ ] README with a GIF, the main decisions, known limits, and a link to `docs/IMPROVEMENTS.md`
 
 **Done when** a stranger can open the link and understand it in 10 seconds.
 

@@ -1,0 +1,64 @@
+# Improvements
+
+Problems found while building Wiki Pulse, how they were fixed, and what changed. The numbers come from real Wikipedia edits. Processor use was measured in a test browser without a graphics card, so it is probably lower on a normal computer. The newest comes first.
+
+| Improvement | Before | After |
+|---|---|---|
+| [Redraw the map only on changes](#redraw-the-map-only-on-changes) | 24% processor use | 10% |
+| [Forget old edits](#forget-old-edits) | 6,480 edits in memory | 2,800 |
+| [Look further back in quiet hours](#look-further-back-in-quiet-hours) | 0 trails | 10 trails |
+| [Recover from a lost connection](#recover-from-a-lost-connection) | Edits could be lost | 0 of 273 lost |
+| [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
+| [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
+| [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Redraw the map only on changes
+*24 December 2026*
+
+- **Problem:** the map drew everything again for every edit, about twice a second. About 9 in 10 edits are not at a place, so nothing on the map had changed.
+- **Cause:** each edit produced new `trails` and `places` arrays. A signal compares arrays by reference, so equal contents still counted as a change and started a full repaint.
+- **Fix:** both `computed` signals have an `equal` function that compares the contents. If nothing changed, they keep the old array and the map is not told.
+- **Result:** processor use fell from 24% to 10%, with both versions running side by side. Replaying an hour of edits gave the right trails and dots in all 232 comparisons.
+
+## Forget old edits
+*24 December 2026*
+
+- **Problem:** in a 30-minute run, processor use rose from 18% to 33%, and memory grew the whole time. Every edit was kept until the page was closed.
+- **First guess, and it was wrong:** that the stored edits slowed the app down. A copy with three times as many edits used no more processor time (22% and 23%). In a second 30-minute run it followed how many edits arrived, not how long the page was open, which led to the redraw problem above. Other programs on the computer may have added to the first rise.
+- **Fix:** the stored edits still took up memory, so edits older than 25 minutes are now dropped once a minute. Edits at places stay while their editor keeps editing places, so a trail is never shortened.
+- **Result:** with an hour of edits loaded, 2,800 are kept instead of 6,480. Trails and dots were the same with and without forgetting in all 288 comparisons, including a trail 47 minutes long. Memory still grows by about 2 MB an hour.
+
+## Look further back in quiet hours
+*23 December 2026*
+
+- **Problem:** at 03:00 UTC the last 20 minutes contained no trails, so a visitor would have seen an empty map.
+- **Fix:** if fewer than 4 trails are lit after opening, the app loads the 20 minutes before, once, and keeps trails for longer. The map says "Quiet hour", so older trails are not passed off as current.
+- **Result:** 10 trails instead of 0 for that hour, for about 12 extra requests. This was measured on one night's edits.
+
+## Recover from a lost connection
+*23 December 2026*
+
+- **Problem:** Wikipedia closes the feed about every 15 minutes, and laptops lose their connection. Edits made in the meantime could be lost.
+- **Fix:** the browser continues a short cut by itself. After a longer one, the app loads the recent edits again and joins the feed where they end, waiting longer after each failure. A tab hidden for a minute pauses, which saves about 4 MB a minute.
+- **Result:** live again 2 to 3 seconds after cuts of 8 and 24 seconds, with 0 of 273 edits lost. The test really cut the connection, because the browser's offline mode does not interrupt an open feed.
+
+## Join the live feed without a gap
+*23 December 2026*
+
+- **Problem:** recent edits and the live feed come from two places. If the feed connects late, the edits in between are missed.
+- **Fix:** the feed starts 10 seconds before the loaded edits end, by Wikipedia's clock and not the visitor's. Edits that arrive twice are recognised by their revision number.
+- **Result:** with the feed held back for 8 seconds, the old version missed 17 of 145 edits and the new one none. On a normal connection, neither missed any.
+
+## Check places with Wikidata
+*23 December 2026*
+
+- **Problem:** companies and people appeared on the map, because their articles often contain the coordinates of an address.
+- **Fix:** a place needs coordinates in its Wikidata entry too. Asking only for coordinates takes about 6 KB for 50 places. The usual query returns megabytes, and gave the same answer for all 167 places compared.
+- **Result:** 25 of 232 dots were left out, mostly companies. The cost is a few real places, such as a barracks. If Wikidata does not answer, places are shown unchecked.
+
+## Load the last 20 minutes on opening
+*23 December 2026*
+
+- **Problem:** a trail needs three places by one person. With live edits only, the first one typically took nearly 3 minutes to appear, and few visitors wait that long.
+- **Fix:** the app loads the last 20 minutes first, with edits and coordinates in one query per language, and plays them in order over 10 seconds.
+- **Result:** the first trail appears after about 4 seconds.
