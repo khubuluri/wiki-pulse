@@ -40,11 +40,6 @@ describe('findTrails', () => {
     ]);
   });
 
-  it('can also return groups with fewer places', () => {
-    const edits = [edit('Porto', at(0)), edit('Kyoto', at(1), { editor: 'editor-2' })];
-    expect(placeIds(findTrails(edits, 1))).toEqual([['Porto'], ['Kyoto']]);
-  });
-
   it('counts a place once, even in two languages', () => {
     const edits = [
       edit('Porto', at(0)),

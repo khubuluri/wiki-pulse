@@ -20,17 +20,13 @@
       }
     </p>
     @defer (on immediate) {
-      <app-edit-map
-        [places]="trails.places()"
-        [trails]="trails.trails()"
-        [autoHighlight]="playback.isLive()"
-      />
+      <app-edit-map [places]="trails.places()" [trails]="trails.trails()" [turns]="turns()" />
+    }
+    @if (caption(); as trail) {
+      <p class="caption" [style.--color]="trail.color">{{ trail.text.sentence }}</p>
     }
   </section>
   <section class="panel" aria-label="Trails">
-    <app-trail-log />
-  </section>
-  <section class="panel" aria-label="Latest edits">
-    <app-edit-list [edits]="edits.latest()" />
+    <app-trail-list [trails]="described.trails()" />
   </section>
 </main>

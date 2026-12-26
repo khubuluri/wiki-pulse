@@ -1,0 +1,26 @@
+<h2>Right now, people are editing articles about…</h2>
+
+@if (shown().length > 0) {
+  <ul>
+    @for (trail of shown(); track trail.editor) {
+      <li>
+        <button
+          type="button"
+          [style.--color]="trail.color"
+          [class.lit]="trail.editor === highlight.trail()?.editor"
+          [attr.aria-pressed]="trail.editor === highlight.selected()"
+          (click)="toggle(trail.editor)"
+          (pointerenter)="highlight.hovered.set(trail.editor)"
+          (pointerleave)="highlight.hovered.set(undefined)"
+          (focus)="onFocus($event, trail.editor)"
+          (blur)="highlight.hovered.set(undefined)"
+        >
+          <span class="subject">{{ trail.text.subject }}</span>
+          <span class="detail">{{ trail.text.detail }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="detail">Looking for the first trails…</p>
+}

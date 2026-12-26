@@ -54,8 +54,14 @@ describe('TrailService', () => {
         },
       });
   };
-  const titles = () =>
-    service.groups().map(({ stops }) => stops.map(({ place }) => place.title).sort());
+  /** The places of each editor. */
+  const titles = () => {
+    const edits = service.placedEdits();
+    return [...new Set(edits.map(({ editor }) => editor))].map((editor) => {
+      const own = edits.filter((edit) => edit.editor === editor);
+      return [...new Map(own.map(({ place }) => [place.id, place.title])).values()].sort();
+    });
+  };
 
   it('joins edits with their places once those are found, and leaves out the rest', () => {
     source.sendEdit('Tbilisi');

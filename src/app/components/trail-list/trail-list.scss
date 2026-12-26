@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  padding: 1.25rem 0.5rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  padding: 0 0.75rem;
+  color: #a3a3ad;
+  font-size: 1rem;
+  font-weight: normal;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  position: relative;
+  width: 100%;
+  padding: 0.55rem 0.75rem 0.55rem 2.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 200ms;
+
+  // The colour of the trail on the map.
+  &::before {
+    position: absolute;
+    top: 0.95rem;
+    left: 0.75rem;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--color);
+    content: '';
+  }
+
+  &.lit {
+    background: rgb(255 255 255 / 8%);
+
+    &::before {
+      box-shadow: 0 0 0.6rem 0.2rem var(--color);
+    }
+  }
+
+  &[aria-pressed='true'] {
+    outline: 1px solid var(--color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+  }
+}
+
+.subject {
+  display: block;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.detail {
+  color: #a3a3ad;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+p.detail {
+  margin: 0;
+  padding: 0 0.75rem;
+}

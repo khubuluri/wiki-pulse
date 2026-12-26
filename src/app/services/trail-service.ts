@@ -92,9 +92,6 @@ export class TrailService {
     { equal: (a, b) => isSameList(a, b, isSameTrail) },
   );
 
-  /** Every editor's places, including those with too few for a trail yet. */
-  readonly groups = computed(() => findTrails(this.placedEdits(), 1));
-
   /** Places in a lit trail, and any others edited recently. Each appears once. */
   readonly places = computed<readonly Place[]>(
     () => {

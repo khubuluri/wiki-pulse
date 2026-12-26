@@ -3,11 +3,11 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
-  computed,
   effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,12 +15,14 @@ import {
   GeoJSONSource,
   Map as MapLibreMap,
   MapMouseEvent,
+  PaddingOptions,
   getVersion,
   setWorkerUrl,
 } from 'maplibre-gl';
 import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
+import { HighlightService } from '../../services/highlight-service';
 import { toBounds, toDots, toLine } from './map-features';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
@@ -34,16 +36,12 @@ const REACH = 6;
 const WORLD: { center: [number, number]; zoom: number } = { center: [0, 20], zoom: 1 };
 /** How long the map takes to fly to a trail and back. */
 const FLIGHT_MS = 3_000;
-/** Space around a trail in pixels, so that its dots stay clear of the edges. */
-const TRAIL_PADDING = 80;
 /** Street level. Without a limit, places close together would fill the screen with one building. */
 const MAX_TRAIL_ZOOM = 14;
 /** How long each trail lights up while nobody touches the map. */
 const HIGHLIGHT_MS = 5_000;
 /** How long after the last touch that starts again. */
 const IDLE_MS = 10_000;
-/** Trails smaller than this many pixels look like a single dot, so they are skipped. */
-const MIN_SIZE = 30;
 
 // angular.json copies this file from the package. The version keeps browsers from using an old copy.
 setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseURI).href);
@@ -56,26 +54,19 @@ setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseUR
 export class EditMap {
   readonly places = input.required<readonly Place[]>();
   readonly trails = input.required<readonly Trail[]>();
-  /** Lights up one trail after another while nobody touches the map. */
-  readonly autoHighlight = input(false);
+  /** The editors whose trails light up one after another while nobody touches the map. */
+  readonly turns = input<readonly string[]>([]);
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
   /** Set once the map is ready for data. */
   private readonly map = signal<MapLibreMap | undefined>(undefined);
 
-  /** The editors of the trails being pointed at, and last clicked or tapped. */
-  private readonly hovered = signal<string | undefined>(undefined);
-  private readonly selected = signal<string | undefined>(undefined);
-  /** The editor of the trail that lights up by itself. */
-  private readonly automatic = signal<string | undefined>(undefined);
+  private readonly highlight = inject(HighlightService);
   /** Remembered so that it carries on from there after a touch. */
   private lastAutomatic: string | undefined;
 
-  /** Looked up each time, so that it grows and disappears along with the trail itself. */
-  private readonly highlighted = computed(() => {
-    const find = (editor?: string) => this.trails().find((trail) => trail.editor === editor);
-    return find(this.hovered()) ?? find(this.selected()) ?? find(this.automatic());
-  });
+  /** Whether the map is at a trail, instead of showing the world. */
+  private isAtTrail = false;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -100,43 +91,49 @@ export class EditMap {
 
     effect(() => {
       const map = this.map();
-      const dots = toDots(this.places(), this.trails(), this.highlighted());
+      const highlighted = this.highlight.trail();
+      const dots = toDots(this.places(), this.trails(), highlighted);
       void map?.getSource<GeoJSONSource>(DOTS)?.setData(dots);
-      void map?.getSource<GeoJSONSource>(LINE)?.setData(toLine(this.highlighted()));
+      void map?.getSource<GeoJSONSource>(LINE)?.setData(toLine(highlighted));
+    });
+
+    effect(() => {
+      const map = this.map();
+      const editor = this.highlight.selected();
+      // A trail that grows does not move the map.
+      if (map) untracked(() => this.flyTo(map, this.highlight.find(editor)));
     });
   }
 
   private followPointer(map: MapLibreMap): void {
     map.on('mousemove', (event) => {
       const editor = this.editorAt(map, event);
-      this.hovered.set(editor);
+      this.highlight.hovered.set(editor);
       map.getCanvas().style.cursor = editor ? 'pointer' : '';
     });
-    map.on('mouseout', () => this.hovered.set(undefined));
+    map.on('mouseout', () => this.highlight.hovered.set(undefined));
     // Tapping does the same on touch screens, where there is no pointing.
-    map.on('click', (event) => this.select(map, this.editorAt(map, event)));
+    map.on('click', (event) => this.highlight.selected.set(this.editorAt(map, event)));
   }
 
-  /** Keeps a trail highlighted and flies to it, or goes back to the world without one. */
-  private select(map: MapLibreMap, editor: string | undefined): void {
-    const wasSelected = this.selected() !== undefined;
-    this.selected.set(editor);
-
-    const trail = this.trails().find((candidate) => candidate.editor === editor);
+  private flyTo(map: MapLibreMap, trail: Trail | undefined): void {
     if (trail) {
       map.fitBounds(toBounds(trail), {
-        padding: TRAIL_PADDING,
+        padding: paddingFor(map),
         maxZoom: MAX_TRAIL_ZOOM,
         duration: FLIGHT_MS,
       });
-    } else if (wasSelected) {
+    } else if (this.isAtTrail) {
       map.flyTo({ ...WORLD, duration: FLIGHT_MS });
     }
+    this.isAtTrail = trail !== undefined;
   }
 
   private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {
     const element = this.container().nativeElement;
-    const touches = ['mousemove', 'mousedown', 'touchstart', 'wheel', 'keydown'];
+    // Not mouse movement: browsers can report it for a mouse that lies still, and pointing at a
+    // trail comes before the automatic highlight anyway.
+    const touches = ['mousedown', 'touchstart', 'wheel', 'keydown'];
 
     merge(...touches.map((name) => fromEvent(element, name, { passive: true })))
       .pipe(
@@ -144,20 +141,20 @@ export class EditMap {
         startWith(0),
         // Every touch clears the highlight and starts the wait again.
         switchMap((wait) => {
-          this.automatic.set(undefined);
+          this.highlight.automatic.set(undefined);
           return timer(wait, HIGHLIGHT_MS);
         }),
         takeUntilDestroyed(destroyRef),
       )
-      .subscribe(() => this.automatic.set(this.nextToHighlight(map)));
+      .subscribe(() => this.highlight.automatic.set(this.nextToHighlight(map)));
   }
 
   private nextToHighlight(map: MapLibreMap): string | undefined {
-    if (!this.autoHighlight()) return undefined;
-
-    const candidates = this.trails().filter((trail) => isVisible(trail, map));
-    const current = candidates.findIndex(({ editor }) => editor === this.lastAutomatic);
-    this.lastAutomatic = candidates[(current + 1) % candidates.length]?.editor;
+    const candidates = this.turns().filter((editor) =>
+      isOnScreen(this.highlight.find(editor), map),
+    );
+    const current = candidates.findIndex((editor) => editor === this.lastAutomatic);
+    this.lastAutomatic = candidates[(current + 1) % candidates.length];
     return this.lastAutomatic;
   }
 
@@ -177,15 +174,20 @@ export class EditMap {
   }
 }
 
-/** Whether enough of the trail is on screen, and large enough, to look like a trail. */
-function isVisible({ stops }: Trail, map: MapLibreMap): boolean {
+/** Keeps the dots of a trail clear of the edges, and of the caption at the bottom. */
+function paddingFor(map: MapLibreMap): PaddingOptions {
   const { clientWidth, clientHeight } = map.getContainer();
-  const points = stops
-    .map(({ place }) => map.project([place.longitude, place.latitude]))
-    .filter(({ x, y }) => x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight);
-  const size = (values: number[]) => Math.max(...values) - Math.min(...values);
+  const top = Math.min(80, clientHeight * 0.15);
+  const side = Math.min(80, clientWidth * 0.15);
+  return { top, bottom: Math.min(180, clientHeight * 0.45), left: side, right: side };
+}
 
-  return Math.max(size(points.map(({ x }) => x)), size(points.map(({ y }) => y))) >= MIN_SIZE;
+function isOnScreen(trail: Trail | undefined, map: MapLibreMap): boolean {
+  const { clientWidth, clientHeight } = map.getContainer();
+  return !!trail?.stops.some(({ place }) => {
+    const { x, y } = map.project([place.longitude, place.latitude]);
+    return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
+  });
 }
 
 function addLayers(map: MapLibreMap): void {

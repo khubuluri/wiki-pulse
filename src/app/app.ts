@@ -1,15 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { DescribedTrailsService } from './services/described-trails-service';
 import { EditFeedService } from './services/edit-feed-service';
 import { EditsService } from './services/edits-service';
+import { HighlightService } from './services/highlight-service';
 import { PlaybackService } from './services/playback-service';
 import { TrailService } from './services/trail-service';
-import { EditList } from './components/edit-list/edit-list';
 import { EditMap } from './components/edit-map/edit-map';
-import { TrailLog } from './components/trail-log/trail-log';
+import { TrailList } from './components/trail-list/trail-list';
 
 @Component({
-  imports: [DatePipe, EditList, EditMap, TrailLog],
+  imports: [DatePipe, EditMap, TrailList],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
@@ -19,4 +20,16 @@ export class App {
   protected readonly edits = inject(EditsService);
   protected readonly playback = inject(PlaybackService);
   protected readonly trails = inject(TrailService);
+  protected readonly described = inject(DescribedTrailsService);
+  private readonly highlight = inject(HighlightService);
+
+  /** Trails light up by themselves in the order of the list, once the recent edits have played. */
+  protected readonly turns = computed(() =>
+    this.playback.isLive() ? this.described.trails().map(({ editor }) => editor) : [],
+  );
+  /** The lit trail in words. */
+  protected readonly caption = computed(() => {
+    const editor = this.highlight.trail()?.editor;
+    return this.described.trails().find((trail) => trail.editor === editor);
+  });
 }
