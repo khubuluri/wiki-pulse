@@ -9,11 +9,12 @@ const places = (count: number, kinds: string, ...countries: string[]): PlaceFact
     countries,
   }));
 
-/** The theme in short, such as "mostly churches in FI". */
+/** The theme in short: "most" stands before what is only true of most places. */
 const themeOf = (...groups: PlaceFacts[][]) => {
-  const { kind, countries, isWhole, countryCount } = findTheme(groups.flat());
+  const { kind, isKindWhole, countries, isCountryWhole, countryCount } = findTheme(groups.flat());
+  const what = `${isKindWhole ? '' : 'most '}${kind?.many ?? 'places'}`;
   const where = countries.length > 0 ? `in ${countries.join(' and ')}` : `across ${countryCount}`;
-  return `${isWhole ? '' : 'mostly '}${kind?.many ?? 'places'} ${where}`;
+  return `${what} ${isCountryWhole ? '' : 'most '}${where}`;
 };
 
 describe('findTheme', () => {
@@ -22,17 +23,13 @@ describe('findTheme', () => {
   });
 
   it('needs 60% to fit, and says so when it is not all of them', () => {
-    expect(themeOf(places(6, 'church', 'FI'), places(4, 'mine', 'FI'))).toBe(
-      'mostly churches in FI',
-    );
+    expect(themeOf(places(6, 'church', 'FI'), places(4, 'mine', 'FI'))).toBe('most churches in FI');
     expect(themeOf(places(59, 'church', 'FI'), places(41, 'mine', 'FI'))).toBe('places in FI');
   });
 
   it('needs three that fit, even in a short trail', () => {
     expect(themeOf(places(2, 'church', 'FI'), places(1, 'mine', 'FI'))).toBe('places in FI');
-    expect(themeOf(places(3, 'church', 'FI'), places(1, 'mine', 'FI'))).toBe(
-      'mostly churches in FI',
-    );
+    expect(themeOf(places(3, 'church', 'FI'), places(1, 'mine', 'FI'))).toBe('most churches in FI');
     expect(themeOf(places(2, 'church', 'FI'), places(1, 'church', 'SE'))).toBe(
       'churches in FI and SE',
     );
@@ -42,12 +39,12 @@ describe('findTheme', () => {
     const swedish = places(4, 'church', 'SE');
     // Of 10 places, 6 are churches and 6 are in Finland, but only 2 are both.
     expect(themeOf(swedish, places(2, 'church', 'FI'), places(4, 'mine', 'FI'))).toBe(
-      'mostly churches across 2',
+      'most churches across 2',
     );
     // Of 10 places, 6 are churches and 7 are in Finland, but only 3 are both.
     expect(
       themeOf(places(3, 'church', 'SE'), places(3, 'church', 'FI'), places(4, 'mine', 'FI')),
-    ).toBe('mostly places in FI');
+    ).toBe('places most in FI');
   });
 
   it('chooses the kind that covers the most places, and then the more telling one', () => {
@@ -59,7 +56,7 @@ describe('findTheme', () => {
 
   it('uses a vague kind only when it is true of all and nothing better fits', () => {
     const churches = places(3, 'church, building', 'FR');
-    expect(themeOf(churches, places(1, 'castle, building', 'FR'))).toBe('mostly churches in FR');
+    expect(themeOf(churches, places(1, 'castle, building', 'FR'))).toBe('most churches in FR');
     const mixed = [...places(2, 'church, building', 'FR'), ...places(2, 'castle, building', 'FR')];
     expect(themeOf(mixed)).toBe('buildings in FR');
     expect(themeOf(mixed, places(1, 'river', 'FR'))).toBe('places in FR');
@@ -79,7 +76,7 @@ describe('findTheme', () => {
   });
 
   it('does not claim anything about places that Wikidata does not know', () => {
-    expect(themeOf(places(3, 'church', 'FI'), places(1, ''))).toBe('mostly churches in FI');
+    expect(themeOf(places(3, 'church', 'FI'), places(1, ''))).toBe('most churches most in FI');
     expect(themeOf(places(3, 'church', 'FI'), places(3, ''))).toBe('places across 1');
     expect(themeOf(places(3, ''))).toBe('places across 0');
   });

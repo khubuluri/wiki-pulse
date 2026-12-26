@@ -16,7 +16,8 @@ export function findTheme(places: readonly PlaceFacts[]): Theme {
   const theme = (kind: Kind | undefined, countries: readonly string[]): Theme => ({
     kind,
     countries,
-    isWhole: places.every((place) => isKind(kind)(place) && isIn(countries)(place)),
+    isKindWhole: places.every(isKind(kind)),
+    isCountryWhole: places.every(isIn(countries)),
     countryCount: allCountries.length,
   });
 

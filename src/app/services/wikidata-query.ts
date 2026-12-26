@@ -1,4 +1,4 @@
-import { KINDS } from '../models/kind';
+import { KINDS, Kind } from '../models/kind';
 import { PlaceFacts } from '../models/place-facts';
 
 export interface FactsResponse {
@@ -20,7 +20,7 @@ export function factsQuery(ids: readonly string[]): string {
   const list = (all: readonly string[]) => all.map((id) => `wd:${id}`).join(' ');
   return `SELECT DISTINCT ?item ?kind ?country WHERE {
     VALUES ?item { ${list(ids)} }
-    { VALUES ?kind { ${list(KINDS.map(({ id }) => id))} } ?item wdt:P31/wdt:P279* ?kind }
+    { VALUES ?kind { ${list(KINDS.flatMap(idsOf))} } ?item wdt:P31/wdt:P279* ?kind }
     UNION { ?item wdt:P17/wdt:P297 ?country }
   }`.replace(/\s+/g, ' ');
 }
@@ -36,11 +36,15 @@ export function toFacts(
     return [
       id,
       {
-        kinds: KINDS.filter((kind) => kindIds.has(kind.id)),
+        kinds: KINDS.filter((kind) => idsOf(kind).some((id) => kindIds.has(id))),
         countries: rows.flatMap(({ country }) => (country ? [country.value] : [])),
       },
     ];
   });
+}
+
+function idsOf({ id, also = [] }: Kind): readonly string[] {
+  return [id, ...also];
 }
 
 /** Wikidata gives IDs as web addresses that end with the ID. */

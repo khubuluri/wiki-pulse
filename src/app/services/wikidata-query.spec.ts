@@ -13,7 +13,8 @@ describe('factsQuery', () => {
   it('asks about these places and every kind we have a word for', () => {
     const query = factsQuery(['Q994', 'Q25475']);
     expect(query).toContain('VALUES ?item { wd:Q994 wd:Q25475 }');
-    for (const { id } of KINDS) expect(query).toContain(`wd:${id} `);
+    const ids = KINDS.flatMap(({ id, also = [] }) => [id, ...also]);
+    for (const id of ids) expect(query).toContain(`wd:${id} `);
   });
 });
 
@@ -35,6 +36,19 @@ describe('toFacts', () => {
     expect(toFacts(answer, ['Q1', 'Q241']).map(describePlace)).toEqual([
       ['Q1', ['church', 'building'], ['FI']],
       ['Q241', ['country', 'island'], ['CU']],
+    ]);
+  });
+
+  it('recognises a kind by any of its IDs, and lists it once', () => {
+    const canton = KINDS.find(({ one }) => one === 'canton')!;
+    const answer = response(
+      { item: link('Q1'), kind: link(canton.also![0]) },
+      { item: link('Q2'), kind: link(canton.id) },
+      { item: link('Q2'), kind: link(canton.also![0]) },
+    );
+    expect(toFacts(answer, ['Q1', 'Q2']).map(describePlace)).toEqual([
+      ['Q1', ['canton'], []],
+      ['Q2', ['canton'], []],
     ]);
   });
 

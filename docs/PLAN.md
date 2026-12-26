@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 2 (Sentences) · 2.2 done · next task: 2.3
+**Status:** Phase 2 (Sentences) · 2.3 done · next task: 2.4
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -24,7 +24,7 @@ The project should show strong Angular, data handling, design and testing.
 - **Old edits are forgotten.** Once a minute, edits older than 25 minutes are dropped, or 45 in a quiet hour. Edits at places stay while their editor keeps editing places, so a trail is never shortened.
 - **The map is drawn again only when something on it changes.** About 9 in 10 edits are not at a place and change nothing. Skipping them more than halved the processor use.
 - **Kinds and countries come from Wikidata's new query service** (`query-next.wikidata.org`). The old one closes in June 2027. One request of 7 KB covered all 327 places of an hour's trails in 1.4 seconds, where the normal API needs 58 KB for 50 places and gives no names. Its final request limits are announced for January 2027.
-- **Our own list of 90 kinds,** such as church, village and stadium, each with its plural. Wikidata's own names are often unusable in a sentence, such as "single entity of population".
+- **Our own list of 95 kinds,** such as church, village and stadium, each with its plural. Wikidata's own names are often unusable in a sentence, such as "single entity of population".
 - **The main branch is `main`.**
 - **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
 - **11 languages:** the 10 Wikipedias with the most human edits, plus Georgian. Ten more languages added only 8% more places.
@@ -90,12 +90,14 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
   - On 42 trails of one hour on 26 December: 14 had a clear kind and a country, 9 a vague kind and a country, 10 only a country and 9 neither.
   - Done: tests cover mixed trails, ties, several countries and unknown places.
   - Check on real data: the theme of every trail of the last hour, next to its places.
-- [ ] **2.3 Write the sentence.** Templates with correct plurals and country names, such as "the Netherlands". If only most places fit, the sentence says so. It must be clear that somebody is editing articles, not repairing lighthouses.
+- [x] **2.3 Write the sentence.** Templates with correct plurals and country names, such as "the Netherlands". If only most places fit, the sentence says so. It must be clear that somebody is editing articles, not repairing lighthouses.
+  - Two wordings. In the list: "Railway stations in Japan · 6 places in 10 minutes". For a trail that stands alone: "Someone is working through railway stations in Japan. 6 articles in 10 minutes."
+  - Municipalities are called "towns and villages". Administrative areas without a better name are just "places".
   - Done: tests cover one of each kind of sentence, and every kind has a plural.
   - Check by eye: read 20 real sentences aloud, before anything is built around them. Compare two or three wordings.
-- [ ] **2.4 The live list.** It replaces the temporary side panel. Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
+- [ ] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, people are editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
   - Check by eye: watch it for five minutes.
-- [ ] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both.
+- [ ] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both. The highlighted trail's full sentence appears as a caption on the map.
   - Done: tests cover both directions, the keyboard, and a trail that disappears while selected.
 - [ ] **2.6 Confirm the numbers.** Requests, time until the first sentence, and the share of specific sentences.
 
