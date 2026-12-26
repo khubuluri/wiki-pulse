@@ -4,6 +4,7 @@ import { PlaceFacts } from '../../models/place-facts';
 import { Trail } from '../../models/trail';
 import { PlaceFactsService } from '../../services/place-facts-service';
 import { trailColor } from '../../services/trail-colors';
+import { findTheme } from '../../services/themes';
 import { TrailService } from '../../services/trail-service';
 import { MIN_PLACES, isLit } from '../../services/trails';
 
@@ -45,6 +46,16 @@ export class TrailLog {
   /** In a quiet hour, an editor can have two groups. */
   protected key({ editor, stops }: Trail): string {
     return `${editor} ${stops[0].time.getTime()}`;
+  }
+
+  /** Such as "mostly churches · Finland". Places that are still being looked up do not count yet. */
+  protected theme({ stops }: Trail): string {
+    const known = stops.flatMap(({ place }) => this.factsById().get(place.id) ?? []);
+    if (known.length < MIN_PLACES) return '…';
+
+    const { kind, countries, isWhole, countryCount } = findTheme(known);
+    const where = countries.map((code) => COUNTRY_NAMES.of(code)).join(' and ');
+    return `${isWhole ? '' : 'mostly '}${kind?.many ?? 'places'} · ${where || `${countryCount} countries`}`;
   }
 
   /** Such as "church · Finland". */

@@ -4,6 +4,8 @@ export interface Kind {
   readonly id: string;
   readonly one: string;
   readonly many: string;
+  /** Covers so much that it only helps when nothing else fits, and it is true of every place. */
+  readonly isVague?: boolean;
 }
 
 /**
@@ -19,7 +21,8 @@ export const KINDS: readonly Kind[] = [
   { id: 'Q32815', one: 'mosque', many: 'mosques' },
   { id: 'Q34627', one: 'synagogue', many: 'synagogues' },
   { id: 'Q44613', one: 'monastery', many: 'monasteries' },
-  { id: 'Q44539', one: 'temple', many: 'temples' },
+  // On Wikidata, every church is a temple too.
+  { id: 'Q44539', one: 'temple', many: 'temples', isVague: true },
 
   { id: 'Q23413', one: 'castle', many: 'castles' },
   { id: 'Q16560', one: 'palace', many: 'palaces' },
@@ -100,14 +103,13 @@ export const KINDS: readonly Kind[] = [
   { id: 'Q188509', one: 'suburb', many: 'suburbs' },
   { id: 'Q15284', one: 'municipality', many: 'municipalities' },
   { id: 'Q123705', one: 'neighbourhood', many: 'neighbourhoods' },
-  { id: 'Q486972', one: 'settlement', many: 'settlements' },
+  { id: 'Q486972', one: 'settlement', many: 'settlements', isVague: true },
   { id: 'Q174782', one: 'square', many: 'squares' },
   { id: 'Q79007', one: 'street', many: 'streets' },
   { id: 'Q34442', one: 'road', many: 'roads' },
 
-  // Much of the above is also one of these, so they only help when nothing else fits.
   { id: 'Q1076486', one: 'sports venue', many: 'sports venues' },
-  { id: 'Q3947', one: 'house', many: 'houses' },
-  { id: 'Q41176', one: 'building', many: 'buildings' },
-  { id: 'Q56061', one: 'region', many: 'regions' },
+  { id: 'Q3947', one: 'house', many: 'houses', isVague: true },
+  { id: 'Q41176', one: 'building', many: 'buildings', isVague: true },
+  { id: 'Q56061', one: 'region', many: 'regions', isVague: true },
 ];

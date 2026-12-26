@@ -11,6 +11,9 @@
         Editor {{ group.editor.slice(0, 4) }}
         <small>disappears in {{ timeLeft(group) | date: 'mm:ss' : 'UTC' }}</small>
       </h3>
+      @if (group.stops.length >= minPlaces) {
+        <p class="theme">{{ theme(group) }}</p>
+      }
       <ol>
         @for (stop of group.stops; track stop.place.id) {
           <li>

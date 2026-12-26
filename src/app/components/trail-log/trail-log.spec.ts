@@ -81,6 +81,24 @@ describe('TrailLog', () => {
     ]);
   });
 
+  it('shows the theme of a trail once three of its places are known', () => {
+    const kinds = KINDS.filter(({ one }) => one === 'river');
+    const river: PlaceFacts = { kinds, countries: ['LT'] };
+    trails.set([group('aaaa-1', 9, 8, 7, 5)]);
+    factsById.set(new Map(['Q0', 'Q1'].map((id) => [id, river])));
+    fixture.detectChanges();
+    expect(textOf('.theme')).toEqual(['…']);
+
+    // The fourth place is still being looked up.
+    factsById.set(new Map(['Q0', 'Q1', 'Q2'].map((id) => [id, river])));
+    fixture.detectChanges();
+    expect(textOf('.theme')).toEqual(['rivers · Lithuania']);
+
+    factsById.update((known) => new Map([...known, ['Q3', { kinds, countries: ['BY'] }]]));
+    fixture.detectChanges();
+    expect(textOf('.theme')).toEqual(['mostly rivers · Lithuania']);
+  });
+
   it('can list an editor twice, which happens in a quiet hour', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     groups.set([group('aaaa-1', 14), group('aaaa-1', 2)]);

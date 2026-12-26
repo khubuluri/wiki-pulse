@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 2 (Sentences) · 2.1 done · next task: 2.2
+**Status:** Phase 2 (Sentences) · 2.2 done · next task: 2.3
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -84,7 +84,10 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 - [x] **2.1 Know the places.** Fetch the kind and country of every place in a trail from Wikidata's query service. Only for trails, each place once, through the shared request limit.
   - Done: tests cover batches, places that are already known, an unknown kind or country, and the service failing.
   - Check by eye: the side panel shows the kind and country of each place.
-- [ ] **2.2 Find the theme.** Plain functions that say what the places of a trail have in common: a kind, a country, both or neither. The most specific true answer wins: "church" before "building".
+- [x] **2.2 Find the theme.** Plain functions that say what the places of a trail have in common: a kind, a country, both or neither.
+  - At least 60% of the places have to fit, and at least three. Kind and country have to fit the same places. It says "mostly" when it is not all of them.
+  - The kind that covers the most places wins. Vague ones, such as "building", are only used when they fit every place and nothing better does.
+  - On 42 trails of one hour on 26 December: 14 had a clear kind and a country, 9 a vague kind and a country, 10 only a country and 9 neither.
   - Done: tests cover mixed trails, ties, several countries and unknown places.
   - Check on real data: the theme of every trail of the last hour, next to its places.
 - [ ] **2.3 Write the sentence.** Templates with correct plurals and country names, such as "the Netherlands". If only most places fit, the sentence says so. It must be clear that somebody is editing articles, not repairing lighthouses.
@@ -129,6 +132,7 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 **Done when** a stranger can open the link and understand it in 10 seconds.
 
 ## Later
+- AI that words the sentences. Only if the templates turn out dull in 2.3. It would get the facts we already found and could only choose words, never add facts. The open question is where it runs: a key in the browser is public, so it needs a small server or an AI built into the browser
 - Clicking a place to see its name in every language
 - Asking the API for new edits every 20–30 seconds instead of using the feed, to save data on phones
 
