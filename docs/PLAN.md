@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 2 (Sentences) done · next: Phase 3 (Design)
+**Status:** Phase 3 (Design) · next task: 3.1
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -110,14 +110,28 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 **Phase 2 is done when** every sentence is true and reads naturally: 20 real ones, read aloud and compared with their places.
 
 ## Phase 3: Design
-- [ ] Visual style: colour, type, glow, and a custom map style
-- [ ] Present long trails better, for example with curved lines
-- [ ] A switch for animations. They are on for everyone until then, so this has to be done before the site is shared. It starts off for visitors whose system asks for less motion
-- [ ] Follow a trail: the line draws itself from place to place while the camera moves along. Short hops glide; long jumps zoom out and back in. Any touch stops it. Reduced motion shows the whole trail at once
-- [ ] Motion: new places appear as small pulses, highlighting fades in softly, and trails that dim gradually, with a reduced-motion version
-- [ ] Mobile layout, keyboard use, and loading, empty and error states
+Branch: `phase-3-design`
 
-**Done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
+- [ ] **3.1 Choose a direction.** Three looks of the whole page in the running app, with live data and a temporary switch between them. They differ in colour, type and mood, not only in shades.
+  - Check by eye: leave each one open for a minute, then choose one, or parts of several. The switch and the other two are removed.
+- [ ] **3.2 The page.** The chosen look for the header, the list, the caption and the status label, plus the icon and title of the browser tab. Fonts come with the app, not from another company's server.
+  - Done: text is easy to read against its background (WCAG AA), and the app still loads within its size limit.
+- [ ] **3.3 The map.** Our own map style, with fewer borders, roads and labels, so that the trails are the brightest thing on it.
+  - Check by eye: the world, a country and a street, each with a lit trail.
+- [ ] **3.4 The trails.** Curved lines, and a glow that stays clear when many places are close together. Now 30 towns in one region melt into a single blob.
+  - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
+- [ ] **3.5 The animation switch.** Starts off for visitors whose system asks for less motion, and on for everyone else. It comes before new motion, so that every animation obeys it from the start.
+  - Done: tests cover both starting positions, and flying to a trail and back.
+- [ ] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
+  - Done: processor use is measured before and after, side by side.
+- [ ] **3.7 Follow a trail.** The line draws itself from place to place while the camera moves along. Short hops glide; long jumps zoom out and back in. Any touch stops it. Without animations, the whole trail shows at once.
+  - Check by eye: a short trail, a long one and one across the world. If it makes you dizzy, it is too fast.
+- [ ] **3.8 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
+  - Done: each one was seen in the running app, not only in tests.
+- [ ] **3.9 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
+  - Check by eye: on a real phone, held both ways.
+
+**Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
 
 ## Phase 4: Globe
 - [ ] Try MapLibre's own globe view before considering another library
