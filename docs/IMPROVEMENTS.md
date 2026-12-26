@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Keep the trails lighting up](#keep-the-trails-lighting-up) | None lit while the mouse sent signals | A new one every 5 seconds |
 | [Redraw the map only on changes](#redraw-the-map-only-on-changes) | 24% processor use | 10% |
 | [Forget old edits](#forget-old-edits) | 6,480 edits in memory | 2,800 |
 | [Look further back in quiet hours](#look-further-back-in-quiet-hours) | 0 trails | 10 trails |
@@ -11,6 +12,16 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Keep the trails lighting up
+*26 December 2026*
+
+- **Problem:** trails should light up one after another by themselves. Sometimes one lit up for a moment, went out, and nothing followed.
+- **First guess, and it was wrong:** that a clicked trail stayed selected and blocked the others. But then it would have stayed lit.
+- **Cause:** any mouse movement over the map paused the lights for 10 seconds, and browsers can report movement for a mouse that lies still. Sending such signals on purpose gave the same fault. It was not recorded in the browser where it was first seen.
+- **Fix:** only clicks, taps, scrolling and keys pause the lights. Pointing at a trail still shows that one first.
+- **Result:** during 43 such signals, a new trail lit up every 5 seconds. Before, none did while the signals kept coming.
+- **Found on the way:** only 6 of 14 trails were large enough on the map to get a turn. Now every trail in view does, because the caption explains the small ones.
 
 ## Redraw the map only on changes
 *24 December 2026*
