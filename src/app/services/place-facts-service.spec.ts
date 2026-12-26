@@ -112,16 +112,25 @@ describe('PlaceFactsService', () => {
   it('tries twice more, then again when a trail changes', () => {
     show(trail('Q1', 'Q2', 'Q3'));
     fail(queriesAfter(BATCH_WINDOW_MS)[0]);
+    // Unknown for now, so that trails can already be described.
+    expect(service.factsById().get('Q1')).toEqual({ kinds: [], countries: [] });
     expect(queriesAfter(RETRY_MS - 1)).toEqual([]);
     fail(queriesAfter(1)[0]);
     fail(queriesAfter(RETRY_MS)[0]);
     expect(queriesAfter(RETRY_MS * 2)).toEqual([]);
-    expect(known()).toEqual([]);
 
     show(trail('Q1', 'Q2', 'Q3', 'Q4'));
     const [query] = queriesAfter(BATCH_WINDOW_MS);
     expect(idsIn(query)).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     answer(query);
     expect(known()).toHaveLength(4);
+    expect(service.factsById().get('Q1')?.countries).toEqual(['FI']);
+  });
+
+  it('replaces unknown places when a second try works', () => {
+    show(trail('Q1', 'Q2', 'Q3'));
+    fail(queriesAfter(BATCH_WINDOW_MS)[0]);
+    answer(queriesAfter(RETRY_MS)[0]);
+    expect(service.factsById().get('Q1')?.countries).toEqual(['FI']);
   });
 });

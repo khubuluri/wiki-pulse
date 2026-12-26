@@ -28,9 +28,6 @@
     }
   </section>
   <section class="panel" aria-label="Trails">
-    <app-trail-log />
-  </section>
-  <section class="panel" aria-label="Latest edits">
-    <app-edit-list [edits]="edits.latest()" />
+    <app-trail-list [trails]="described.trails()" />
   </section>
 </main>

@@ -1,15 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { DescribedTrailsService } from './services/described-trails-service';
 import { EditFeedService } from './services/edit-feed-service';
 import { EditsService } from './services/edits-service';
 import { PlaybackService } from './services/playback-service';
 import { TrailService } from './services/trail-service';
-import { EditList } from './components/edit-list/edit-list';
 import { EditMap } from './components/edit-map/edit-map';
-import { TrailLog } from './components/trail-log/trail-log';
+import { TrailList } from './components/trail-list/trail-list';
 
 @Component({
-  imports: [DatePipe, EditList, EditMap, TrailLog],
+  imports: [DatePipe, EditMap, TrailList],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
@@ -19,4 +19,5 @@ export class App {
   protected readonly edits = inject(EditsService);
   protected readonly playback = inject(PlaybackService);
   protected readonly trails = inject(TrailService);
+  protected readonly described = inject(DescribedTrailsService);
 }

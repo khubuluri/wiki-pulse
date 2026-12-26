@@ -1,0 +1,14 @@
+<h2>Right now, people are editing articles about…</h2>
+
+@if (shown().length > 0) {
+  <ul>
+    @for (trail of shown(); track trail.editor) {
+      <li [style.--color]="trail.color">
+        <p class="subject">{{ trail.text.subject }}</p>
+        <p class="detail">{{ trail.text.detail }}</p>
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="detail">Looking for the first trails…</p>
+}

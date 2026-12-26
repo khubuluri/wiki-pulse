@@ -5,10 +5,10 @@ export const MIN_PLACES = 3;
 export const MAX_GAP_MS = 15 * 60_000;
 
 /** Finds every trail in these edits, lit or faded. Edits may repeat and come in any order. */
-export function findTrails(edits: readonly PlacedEdit[], minPlaces = MIN_PLACES): Trail[] {
+export function findTrails(edits: readonly PlacedEdit[]): Trail[] {
   return [...groupByEditor(edits)].flatMap(([editor, ownEdits]) =>
     splitAtGaps(ownEdits.sort(byTime))
-      .filter((stops) => stops.length >= minPlaces)
+      .filter((stops) => stops.length >= MIN_PLACES)
       .map((stops) => ({ editor, stops })),
   );
 }

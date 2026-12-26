@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  background: #131316;
+  color: #f2f2f5;
 }
 
 header {
@@ -14,13 +16,18 @@ header {
 main {
   display: grid;
   flex: 1;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1fr 24rem;
   min-height: 0;
+
+  @media (width < 48rem) {
+    grid-template-rows: 1fr 1fr;
+    grid-template-columns: 1fr;
+  }
 }
 
 .panel {
   overflow-y: auto;
-  padding: 0 1rem;
+  scrollbar-color: #44444d transparent;
 }
 
 .map {

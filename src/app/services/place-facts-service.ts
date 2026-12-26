@@ -10,6 +10,9 @@ import {
   mergeMap,
   retry,
   scan,
+  startWith,
+  switchMap,
+  timer,
 } from 'rxjs';
 import { PlaceFacts } from '../models/place-facts';
 import { Trail } from '../models/trail';
@@ -22,7 +25,7 @@ const BATCH_WINDOW_MS = 2_000;
 /** The query is part of the web address, which has a maximum length. */
 const MAX_IDS_PER_REQUEST = 50;
 const RETRY_MS = 30_000;
-const MAX_RETRIES = 2;
+const UNKNOWN: PlaceFacts = { kinds: [], countries: [] };
 
 /** Finds out what the places in trails are, and where. Other places are never asked about. */
 @Injectable({ providedIn: 'root' })
@@ -30,7 +33,7 @@ export class PlaceFactsService {
   private readonly wikipedia = inject(WikipediaClient);
   private readonly asked = new Set<string>();
 
-  /** By place ID. A place is missing until its answer arrives. */
+  /** By place ID. A place is missing while it waits for an answer, and unknown if that fails. */
   readonly factsById = toSignal(
     toObservable(inject(TrailService).trails).pipe(
       mergeMap((trails) => this.newIds(trails)),
@@ -53,9 +56,19 @@ export class PlaceFactsService {
   }
 
   private lookUp(ids: readonly string[]): Observable<ReturnType<typeof toFacts>> {
-    return this.wikipedia.queryWikidata<FactsResponse>(factsQuery(ids)).pipe(
-      retry({ count: MAX_RETRIES, delay: RETRY_MS }),
-      map((response) => toFacts(response, ids)),
+    const request = this.wikipedia
+      .queryWikidata<FactsResponse>(factsQuery(ids))
+      .pipe(map((response) => toFacts(response, ids)));
+
+    return request.pipe(
+      // After a failure, trails get a plain description for now, and two more tries.
+      catchError(() =>
+        timer(RETRY_MS).pipe(
+          switchMap(() => request),
+          retry(1),
+          startWith(ids.map((id) => [id, UNKNOWN] as const)),
+        ),
+      ),
       catchError((error: unknown) => {
         console.error('Could not look up what places are', error);
         // Let them be looked up again when a trail changes.
