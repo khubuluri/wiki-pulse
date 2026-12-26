@@ -18,6 +18,8 @@ export function describeTrail(theme: Theme, placeCount: number, durationMs: numb
 
 function toSubject({ kind, isKindWhole, countries, isCountryWhole, countryCount }: Theme): string {
   const what = kind ? (isKindWhole ? kind.many : withOthers(kind.many)) : 'places';
+  // Not "countries across 6 countries".
+  if (kind?.one === 'country') return what;
 
   if (countries.length > 0) {
     return `${what}${isCountryWhole ? '' : ', mostly'} in ${countries.map(countryName).join(' and ')}`;
