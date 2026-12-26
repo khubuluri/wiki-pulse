@@ -98,7 +98,7 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 - [x] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, people are editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
   - Check by eye: watch it for five minutes.
 - [ ] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both. The highlighted trail's full sentence appears as a caption on the map.
-  - First: find out why the map no longer switches between trails by itself, and fix it.
+  - [x] First: the map stopped switching between trails by itself, because any mouse signal paused it, even from a mouse that lay still. Now only clicks, taps, scrolling and keys do.
   - Done: tests cover both directions, the keyboard, and a trail that disappears while selected.
 - [ ] **2.6 Confirm the numbers.** Requests, time until the first sentence, and the share of specific sentences.
 
