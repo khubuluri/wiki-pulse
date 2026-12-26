@@ -186,9 +186,9 @@ describe('EditMap', () => {
       vi.advanceTimersByTime(seconds * 1000);
       await fixture.whenStable();
     };
-    const touch = async () => {
+    const touch = async (type = 'mousedown') => {
       const container = (fixture.nativeElement as HTMLElement).querySelector('.map')!;
-      container.dispatchEvent(new Event('mousemove'));
+      container.dispatchEvent(new Event(type));
       await fixture.whenStable();
     };
     const line = () =>
@@ -225,6 +225,19 @@ describe('EditMap', () => {
       await wait(9);
       expect(line()).toBeUndefined();
       await wait(1);
+      expect(line()).toEqual([2, 12]);
+    });
+
+    it('is not stopped by mouse movement, only covered by the trail being pointed at', async () => {
+      await start([a, b, c]);
+      await touch('mousemove');
+      expect(line()).toEqual([1, 11]);
+
+      await pointAt(c.stops[0].place);
+      expect(line()).toEqual([3, 13]);
+      await wait(5);
+      expect(line()).toEqual([3, 13]);
+      await pointAt();
       expect(line()).toEqual([2, 12]);
     });
 

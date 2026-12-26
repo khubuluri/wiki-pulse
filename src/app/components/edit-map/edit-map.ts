@@ -136,7 +136,9 @@ export class EditMap {
 
   private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {
     const element = this.container().nativeElement;
-    const touches = ['mousemove', 'mousedown', 'touchstart', 'wheel', 'keydown'];
+    // Not mouse movement: browsers can report it for a mouse that lies still, and pointing at a
+    // trail comes before the automatic highlight anyway.
+    const touches = ['mousedown', 'touchstart', 'wheel', 'keydown'];
 
     merge(...touches.map((name) => fromEvent(element, name, { passive: true })))
       .pipe(
