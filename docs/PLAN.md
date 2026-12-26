@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 1 (Trails) done · next: Phase 2 (Sentences)
+**Status:** Phase 2 (Sentences) · 2.2 done · next task: 2.3
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -23,6 +23,8 @@ The project should show strong Angular, data handling, design and testing.
 - **Loaded edits are revealed over about 10 seconds,** in the order they happened, so visitors see trails form instead of a finished picture. A label says "Last 20 minutes" until it is live. In one test, loading only 5 minutes gave no trails, 10 gave 4 and 20 gave 12.
 - **Old edits are forgotten.** Once a minute, edits older than 25 minutes are dropped, or 45 in a quiet hour. Edits at places stay while their editor keeps editing places, so a trail is never shortened.
 - **The map is drawn again only when something on it changes.** About 9 in 10 edits are not at a place and change nothing. Skipping them more than halved the processor use.
+- **Kinds and countries come from Wikidata's new query service** (`query-next.wikidata.org`). The old one closes in June 2027. One request of 7 KB covered all 327 places of an hour's trails in 1.4 seconds, where the normal API needs 58 KB for 50 places and gives no names. Its final request limits are announced for January 2027.
+- **Our own list of 90 kinds,** such as church, village and stadium, each with its plural. Wikidata's own names are often unusable in a sentence, such as "single entity of population".
 - **The main branch is `main`.**
 - **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
 - **11 languages:** the 10 Wikipedias with the most human edits, plus Georgian. Ten more languages added only 8% more places.
@@ -75,12 +77,29 @@ Branch: `phase-1-trails`
 **Phase 1 is done when** opening the page shows trails within about 5 seconds, they grow live, and it runs for 30 minutes without errors or clearly rising memory.
 
 ## Phase 2: Sentences
-- [ ] Fetch place types and countries for trails only
-- [ ] Build sentences from templates, with correct plurals and country names
-- [ ] Live list beside the map, replacing the temporary side panel: specific sentences first, vague ones last or hidden
-- [ ] Click a sentence to fly to its trail, and highlight the pair
+Branch: `phase-2-sentences`
 
-**Done when** every sentence is true and reads naturally. **Check by eye:** read 20 sentences aloud.
+Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and one country, 2 only a theme, 13 only a country and 8 neither. So more than half of all sentences will be plain ones, and they have to read well too. A theme here means that at least 60% of the places are of one kind.
+
+- [x] **2.1 Know the places.** Fetch the kind and country of every place in a trail from Wikidata's query service. Only for trails, each place once, through the shared request limit.
+  - Done: tests cover batches, places that are already known, an unknown kind or country, and the service failing.
+  - Check by eye: the side panel shows the kind and country of each place.
+- [x] **2.2 Find the theme.** Plain functions that say what the places of a trail have in common: a kind, a country, both or neither.
+  - At least 60% of the places have to fit, and at least three. Kind and country have to fit the same places. It says "mostly" when it is not all of them.
+  - The kind that covers the most places wins. Vague ones, such as "building", are only used when they fit every place and nothing better does.
+  - On 42 trails of one hour on 26 December: 14 had a clear kind and a country, 9 a vague kind and a country, 10 only a country and 9 neither.
+  - Done: tests cover mixed trails, ties, several countries and unknown places.
+  - Check on real data: the theme of every trail of the last hour, next to its places.
+- [ ] **2.3 Write the sentence.** Templates with correct plurals and country names, such as "the Netherlands". If only most places fit, the sentence says so. It must be clear that somebody is editing articles, not repairing lighthouses.
+  - Done: tests cover one of each kind of sentence, and every kind has a plural.
+  - Check by eye: read 20 real sentences aloud, before anything is built around them. Compare two or three wordings.
+- [ ] **2.4 The live list.** It replaces the temporary side panel. Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
+  - Check by eye: watch it for five minutes.
+- [ ] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both.
+  - Done: tests cover both directions, the keyboard, and a trail that disappears while selected.
+- [ ] **2.6 Confirm the numbers.** Requests, time until the first sentence, and the share of specific sentences.
+
+**Phase 2 is done when** every sentence is true and reads naturally: 20 real ones, read aloud and compared with their places.
 
 ## Phase 3: Design
 - [ ] Visual style: colour, type, glow, and a custom map style
@@ -113,6 +132,7 @@ Branch: `phase-1-trails`
 **Done when** a stranger can open the link and understand it in 10 seconds.
 
 ## Later
+- AI that words the sentences. Only if the templates turn out dull in 2.3. It would get the facts we already found and could only choose words, never add facts. The open question is where it runs: a key in the browser is public, so it needs a small server or an AI built into the browser
 - Clicking a place to see its name in every language
 - Asking the API for new edits every 20–30 seconds instead of using the feed, to save data on phones
 
@@ -122,4 +142,5 @@ Branch: `phase-1-trails`
 - About a third of trails are too small to see without zooming in.
 - Trails follow edits, so one person tidying many articles can look like a journey.
 - Trail numbers come from a few days in December. Quiet hours were measured on one night only, and no real one has been seen in the app yet.
+- The new Wikidata query service is a month old, and its limits may change. Without it, sentences only say how many places and how long.
 - OpenFreeMap and Wikimedia are free services with no uptime guarantee.

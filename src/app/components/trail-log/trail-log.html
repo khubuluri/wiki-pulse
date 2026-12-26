@@ -11,6 +11,9 @@
         Editor {{ group.editor.slice(0, 4) }}
         <small>disappears in {{ timeLeft(group) | date: 'mm:ss' : 'UTC' }}</small>
       </h3>
+      @if (group.stops.length >= minPlaces) {
+        <p class="theme">{{ theme(group) }}</p>
+      }
       <ol>
         @for (stop of group.stops; track stop.place.id) {
           <li>
@@ -18,6 +21,9 @@
               stop.time | date: 'HH:mm:ss'
             }}</time>
             <span [attr.lang]="stop.place.language">{{ stop.place.title }}</span>
+            @if (factsById().get(stop.place.id); as facts) {
+              <strong>{{ describe(facts) }}</strong>
+            }
             <code
               >[{{ stop.place.latitude | number: '1.2-2' }},
               {{ stop.place.longitude | number: '1.2-2' }}]</code
