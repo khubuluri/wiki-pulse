@@ -1,6 +1,9 @@
+import { signal } from '@angular/core';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '../testing';
 import { App } from './app';
+import { DescribedTrail } from './models/described-trail';
+import { DescribedTrailsService } from './services/described-trails-service';
 
 describe('App', () => {
   let playback: ReturnType<typeof fakePlayback>;
@@ -18,17 +21,25 @@ describe('App', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the count and the latest edits', async () => {
+  it('shows the count and the trails in words', async () => {
+    const trails = signal<readonly DescribedTrail[]>([]);
+    TestBed.overrideProvider(DescribedTrailsService, { useValue: { trails } });
     const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     FakeEventSource.last.sendEdit('Tbilisi');
+    trails.set([
+      {
+        editor: 'A',
+        color: '#ff0000',
+        text: { subject: 'Churches in Georgia', detail: '', sentence: '' },
+        rank: 0,
+        startedAt: new Date(),
+      },
+    ]);
     await fixture.whenStable();
 
     expect(page.querySelector('header')?.textContent).toContain('Edits received: 1');
-    const link = page.querySelector<HTMLAnchorElement>('app-edit-list a');
-    expect(link?.textContent).toBe('Tbilisi');
-    expect(page.querySelector('app-edit-list')?.textContent).toContain('English');
+    expect(page.querySelector('app-trail-list li')?.textContent).toContain('Churches in Georgia');
   });
 
   it('says whether the map shows the last 20 minutes, is live or is reconnecting', async () => {

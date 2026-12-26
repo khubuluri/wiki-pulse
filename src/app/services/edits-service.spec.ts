@@ -37,7 +37,6 @@ describe('EditsService', () => {
         timestamp: START / 1000 + revision,
       }),
     );
-  const latestIds = () => service.latest().map(({ id }) => id);
 
   it('counts an edit once when it was both loaded and received live', () => {
     recent.edits.set([loaded(1), loaded(2)]);
@@ -45,7 +44,6 @@ describe('EditsService', () => {
     sendLive(3);
 
     expect(service.all().map(({ id }) => id)).toEqual(['en:1', 'en:2', 'en:3']);
-    expect(latestIds()).toEqual(['en:3', 'en:2', 'en:1']);
   });
 
   it('forgets loaded and live edits, but still counts them', () => {
@@ -59,15 +57,5 @@ describe('EditsService', () => {
 
     sendLive(5);
     expect(service.receivedCount()).toBe(5);
-  });
-
-  it('lists the newest 50, wherever they came from', () => {
-    for (let i = 101; i <= 130; i++) sendLive(i);
-    recent.edits.set(Array.from({ length: 100 }, (_, i) => loaded(i + 1)));
-
-    expect(service.all()).toHaveLength(130);
-    expect(latestIds()).toHaveLength(50);
-    expect(latestIds()[0]).toBe('en:130');
-    expect(latestIds()[49]).toBe('en:81');
   });
 });

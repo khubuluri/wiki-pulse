@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 2 (Sentences) · 2.3 done · next task: 2.4
+**Status:** Phase 2 (Sentences) · 2.4 done · next task: 2.5
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -95,9 +95,10 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
   - Municipalities are called "towns and villages". Administrative areas without a better name are just "places".
   - Done: tests cover one of each kind of sentence, and every kind has a plural.
   - Check by eye: read 20 real sentences aloud, before anything is built around them. Compare two or three wordings.
-- [ ] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, people are editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
+- [x] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, people are editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
   - Check by eye: watch it for five minutes.
 - [ ] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both. The highlighted trail's full sentence appears as a caption on the map.
+  - First: find out why the map no longer switches between trails by itself, and fix it.
   - Done: tests cover both directions, the keyboard, and a trail that disappears while selected.
 - [ ] **2.6 Confirm the numbers.** Requests, time until the first sentence, and the share of specific sentences.
 

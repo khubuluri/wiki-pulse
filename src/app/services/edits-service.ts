@@ -4,8 +4,6 @@ import { WikiEdit } from '../models/wiki-edit';
 import { EditFeedService } from './edit-feed-service';
 import { RecentEditsService } from './recent-edits-service';
 
-const LATEST_EDITS = 50;
-
 /** The edits loaded when the page opened, and those from the live feed, until they are forgotten. */
 @Injectable({ providedIn: 'root' })
 export class EditsService {
@@ -18,13 +16,6 @@ export class EditsService {
 
   /** Includes the edits that have been forgotten since. */
   readonly receivedCount = computed(() => this.all().length + this.forgottenCount());
-
-  /** Newest first. */
-  readonly latest = computed(() =>
-    uniqueById([...newest(this.recent.edits()), ...this.live().slice(-LATEST_EDITS)])
-      .sort(newestFirst)
-      .slice(0, LATEST_EDITS),
-  );
 
   constructor() {
     inject(EditFeedService)
@@ -39,14 +30,6 @@ export class EditsService {
     this.live.update((edits) => edits.filter(({ id }) => !ids.has(id)));
     this.recent.forget(ids);
   }
-}
-
-function newest(edits: readonly WikiEdit[]): WikiEdit[] {
-  return [...edits].sort(newestFirst).slice(0, LATEST_EDITS);
-}
-
-function newestFirst(a: WikiEdit, b: WikiEdit): number {
-  return b.time.getTime() - a.time.getTime();
 }
 
 function uniqueById(edits: readonly WikiEdit[]): WikiEdit[] {
