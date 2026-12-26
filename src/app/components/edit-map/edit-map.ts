@@ -24,16 +24,21 @@ import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
 import { toBounds, toDots, toLine } from './map-features';
+import { applyStyle } from './map-style';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const DOTS = 'dots';
 const GLOW = 'glow';
 const LINE = 'line';
-const SINGLE_EDIT_COLOR = '#c8ccd4';
+const CORES = 'cores';
+const SINGLE_EDIT_COLOR = '#f1e6c8';
 /** How close to a dot, in pixels, counts as pointing at it. */
 const REACH = 6;
-/** What the map shows when it opens, and after a trail is closed. */
-const WORLD: { center: [number, number]; zoom: number } = { center: [0, 20], zoom: 1 };
+/** The part of the world that has to fit on a wide screen, from Alaska's coast to Japan and beyond. */
+const WORLD = { west: -132, east: 156, latitude: 27 };
+/** The same as in app.scss, in pixels. */
+const WIDE_SCREEN = 768;
+const LIST_WIDTH = 370;
 /** How long the map takes to fly to a trail and back. */
 const FLIGHT_MS = 3_000;
 /** Street level. Without a limit, places close together would fill the screen with one building. */
@@ -75,13 +80,14 @@ export class EditMap {
       const map = new MapLibreMap({
         container: this.container().nativeElement,
         style: DARK_STYLE_URL,
-        ...WORLD,
         // Flies even if the system asks for less motion, until the app has its own switch for it.
         reduceMotion: false,
       });
       destroyRef.onDestroy(() => map.remove());
+      map.jumpTo(worldView(map));
 
       map.on('load', () => {
+        applyStyle(map);
         addLayers(map);
         this.followPointer(map);
         this.highlightWhenIdle(map, destroyRef);
@@ -124,7 +130,7 @@ export class EditMap {
         duration: FLIGHT_MS,
       });
     } else if (this.isAtTrail) {
-      map.flyTo({ ...WORLD, duration: FLIGHT_MS });
+      map.flyTo({ ...worldView(map), duration: FLIGHT_MS });
     }
     this.isAtTrail = trail !== undefined;
   }
@@ -174,6 +180,25 @@ export class EditMap {
   }
 }
 
+/** The part of the map that the list does not cover. It only lies on the map on wide screens. */
+function freeWidth(map: MapLibreMap): number {
+  const { clientWidth } = map.getContainer();
+  return window.innerWidth >= WIDE_SCREEN ? clientWidth - LIST_WIDTH : clientWidth;
+}
+
+/** As far out as needed to see every continent, but not twice. Phones show only a part. */
+function worldView(map: MapLibreMap) {
+  const width = freeWidth(map);
+  const { west, east, latitude } = WORLD;
+  // At zoom 0 the whole world is 512 pixels wide, and each step doubles that.
+  const zoom = Math.max(1, Math.log2((width * 360) / (east - west) / 512));
+  return {
+    center: [(west + east) / 2, latitude] as [number, number],
+    zoom,
+    padding: { top: 0, bottom: 0, left: 0, right: map.getContainer().clientWidth - width },
+  };
+}
+
 /** Keeps the dots of a trail clear of the edges, and of the caption at the bottom. */
 function paddingFor(map: MapLibreMap): PaddingOptions {
   const { clientWidth, clientHeight } = map.getContainer();
@@ -183,10 +208,11 @@ function paddingFor(map: MapLibreMap): PaddingOptions {
 }
 
 function isOnScreen(trail: Trail | undefined, map: MapLibreMap): boolean {
-  const { clientWidth, clientHeight } = map.getContainer();
+  const { clientHeight } = map.getContainer();
+  const width = freeWidth(map);
   return !!trail?.stops.some(({ place }) => {
     const { x, y } = map.project([place.longitude, place.latitude]);
-    return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
+    return x >= 0 && x <= width && y >= 0 && y <= clientHeight;
   });
 }
 
@@ -199,7 +225,7 @@ function addLayers(map: MapLibreMap): void {
     type: 'line',
     source: LINE,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.8 },
+    paint: { 'line-color': ['get', 'color'], 'line-width': 1.4, 'line-opacity': 0.9 },
   });
   map.addLayer({
     id: GLOW,
@@ -222,13 +248,21 @@ function addLayers(map: MapLibreMap): void {
     layout: { 'circle-sort-key': ['case', ['get', 'highlighted'], 2, ['has', 'color'], 1, 0] },
     paint: {
       'circle-color': ['case', ['has', 'color'], ['get', 'color'], SINGLE_EDIT_COLOR],
-      'circle-radius': ['case', ['has', 'color'], 4.5, 3],
+      'circle-radius': ['case', ['get', 'highlighted'], 6, ['has', 'color'], 4, 2],
       'circle-opacity': [
         'case',
         ['get', 'dimmed'],
-        ['case', ['has', 'color'], 0.25, 0.15],
-        ['case', ['has', 'color'], 1, 0.35],
+        ['case', ['has', 'color'], 0.35, 0.25],
+        ['case', ['has', 'color'], 1, 0.45],
       ],
     },
+  });
+  // The bright centre that turns the dots of the highlighted trail into lights.
+  map.addLayer({
+    id: CORES,
+    type: 'circle',
+    source: DOTS,
+    filter: ['get', 'highlighted'],
+    paint: { 'circle-radius': 2.4, 'circle-color': '#fffaf0' },
   });
 }

@@ -24,6 +24,8 @@ const mapLibre = vi.hoisted(() => {
     project: ([longitude, latitude]: number[]) => ({ x: longitude * 10, y: latitude * 10 }),
     fitBounds: vi.fn(),
     flyTo: vi.fn(),
+    jumpTo: vi.fn(),
+    getStyle: () => ({ layers: [] }),
     remove: vi.fn(),
   };
   return { sources, map, canvas, container };
@@ -101,6 +103,36 @@ describe('EditMap', () => {
     expect(drawn('dots')).toHaveLength(2);
   });
 
+  describe('the view of the world', () => {
+    const viewOn = (windowWidth: number, clientWidth: number) => {
+      vi.stubGlobal('innerWidth', windowWidth);
+      mapLibre.container.clientWidth = clientWidth;
+      fixture = TestBed.createComponent(EditMap);
+      fixture.componentRef.setInput('places', []);
+      fixture.componentRef.setInput('trails', []);
+      TestBed.tick();
+      return mapLibre.map.jumpTo.mock.lastCall?.[0];
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      mapLibre.container.clientWidth = 1000;
+    });
+
+    it('shows every continent once, next to the list', () => {
+      for (const width of [1280, 1600, 2560]) {
+        const { zoom, padding } = viewOn(width, width);
+        expect(padding.right).toBe(370);
+        const degrees = ((width - 370) / (512 * 2 ** zoom)) * 360;
+        // From Alaska's coast to New Guinea, and never the whole way around.
+        expect(degrees).toBeCloseTo(288);
+      }
+    });
+
+    it('uses the whole width on phones, without going too far out', () => {
+      expect(viewOn(390, 390)).toMatchObject({ zoom: 1, padding: { right: 0 } });
+    });
+  });
+
   describe('highlighting', () => {
     const at = (id: string, longitude: number) => ({ ...tbilisi, id, longitude });
     const [porto, lisbon, faro, sagres] = [at('P', 1), at('L', 2), at('F', 3), at('S', 4)];
@@ -160,7 +192,7 @@ describe('EditMap', () => {
       await pointAt();
       await fire('click');
       expect(mapLibre.map.flyTo.mock.calls).toEqual([
-        [{ center: [0, 20], zoom: 1, duration: 3000 }],
+        [{ ...mapLibre.map.jumpTo.mock.lastCall?.[0], duration: 3000 }],
       ]);
     });
 
@@ -317,6 +349,12 @@ describe('EditMap', () => {
       expect(line()).toEqual([1, 1.1]);
       await wait(5);
       expect(line()).toEqual([1, 11]);
+    });
+
+    it('skips trails hidden behind the list', async () => {
+      // The map is 1000 pixels wide, and the list covers the last 370.
+      await start([trail('hidden', 70, 80), trail('partly', 62, 70)]);
+      expect(line()).toEqual([62, 70]);
     });
 
     it('does nothing until it is given turns, or without trails', async () => {

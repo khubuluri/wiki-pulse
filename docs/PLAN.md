@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.1
+**Status:** Phase 3 (Design) · next task: 3.2
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -112,8 +112,10 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 ## Phase 3: Design
 Branch: `phase-3-design`
 
-- [ ] **3.1 Choose a direction.** Three looks of the whole page in the running app, with live data and a temporary switch between them. They differ in colour, type and mood, not only in shades.
-  - Check by eye: leave each one open for a minute, then choose one, or parts of several. The switch and the other two are removed.
+- [x] **3.1 Choose a direction.** Several looks of the whole page in the running app, with live data and a temporary switch between them. They differ in colour, type and mood, not only in shades.
+  - Chosen: a calm night atlas. Midnight blue, thin gold coastlines, old lettering, and nothing around it: no grid, no frames, and no names on the view of the world.
+  - Places are plain dots that turn into lights when their trail is lit. Stars, rings and crosses were tried and rejected.
+  - Also tried and removed: a departure board, a green old atlas, and a full star atlas, which was too much at once.
 - [ ] **3.2 The page.** The chosen look for the header, the list, the caption and the status label, plus the icon and title of the browser tab. Fonts come with the app, not from another company's server.
   - Done: text is easy to read against its background (WCAG AA), and the app still loads within its size limit.
 - [ ] **3.3 The map.** Our own map style, with fewer borders, roads and labels, so that the trails are the brightest thing on it.
@@ -124,22 +126,32 @@ Branch: `phase-3-design`
   - Done: tests cover both starting positions, and flying to a trail and back.
 - [ ] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
   - Done: processor use is measured before and after, side by side.
-- [ ] **3.7 Follow a trail.** The line draws itself from place to place while the camera moves along. Short hops glide; long jumps zoom out and back in. Any touch stops it. Without animations, the whole trail shows at once.
-  - Check by eye: a short trail, a long one and one across the world. If it makes you dizzy, it is too fast.
-- [ ] **3.8 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
+- [ ] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
   - Done: each one was seen in the running app, not only in tests.
-- [ ] **3.9 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
+- [ ] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
   - Check by eye: on a real phone, held both ways.
 
 **Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
 
-## Phase 4: Globe
+## Phase 4: Follow a trail
+Click through a trail with next and back. The camera moves from place to place, and at each one a popup shows a picture, the title and a short description of the place that was edited.
+
+Measured on 199 places of real trails: 94% have a few words in English on Wikidata, 77% have an English article with an introduction, 66% have a picture there, and 6% have no English text at all. So the popup has to look good without a picture and without a text.
+
+- [ ] Load the short description, two sentences and a picture for the places of a chosen trail, through the shared request limit
+- [ ] The popup, with a link to the article, and with credit for the text and the picture as their licences ask
+- [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
+- [ ] A trail that grows or disappears while somebody is reading it
+
+**Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
+
+## Phase 5: Globe
 - [ ] Try MapLibre's own globe view before considering another library
 - [ ] Toggle that keeps the same trails and selection
 
 **Done when** switching is smooth on a phone. First thing to drop if time is short.
 
-## Phase 5: Quality
+## Phase 6: Quality
 - [ ] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
 - [ ] Performance budget for loading, smoothness and memory
@@ -147,7 +159,7 @@ Branch: `phase-3-design`
 
 **Done when** all checks pass on GitHub.
 
-## Phase 6: Release
+## Phase 7: Release
 - [ ] GitHub Pages
 - [ ] README with a GIF, the main decisions, known limits, and a link to `docs/IMPROVEMENTS.md`
 

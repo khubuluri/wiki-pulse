@@ -1,5 +1,46 @@
-/* You can add global styles to this file, and also import other style files */
+@use '@fontsource-variable/newsreader';
+@use '@fontsource-variable/newsreader/wght-italic.css' as italic;
+@use '@fontsource/im-fell-english/400.css' as fell;
+@use '@fontsource/im-fell-english/400-italic.css' as fell-italic;
+
+// IM Fell English draws a 1 like an I, so its numbers come from the other font.
+@font-face {
+  font-family: 'Plain Digits';
+  src: url('../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2')
+    format('woff2-variations');
+  font-weight: 200 800;
+  unicode-range: U+30-39;
+}
+
+// Midnight blue, cream and old gold. The map has the same colours in map-style.ts.
+:root {
+  --back: #070b1f;
+  --text: #f6ecd2;
+  --quiet: #c4b283;
+  --font: 'Newsreader Variable', serif;
+  --title-font: 'Plain Digits', 'IM Fell English', serif;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+}
+
+// The credits are required, but should not be the brightest thing on the page.
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--back) 80%, transparent);
+  color: var(--quiet);
+  font-family: var(--font);
+
+  a {
+    color: inherit;
+  }
+
+  .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}
+
+// Above the dark edge behind the list.
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  z-index: 3;
 }

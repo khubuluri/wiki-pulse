@@ -1,14 +1,13 @@
 :host {
   display: block;
-  padding: 1.25rem 0.5rem;
+  padding: 0.75rem 0.5rem;
 }
 
 h2 {
-  margin: 0 0 0.75rem;
-  padding: 0 0.75rem;
-  color: #a3a3ad;
-  font-size: 1rem;
-  font-weight: normal;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--quiet);
+  font: italic 400 1.1rem var(--title-font);
 }
 
 ul {
@@ -17,61 +16,75 @@ ul {
   list-style: none;
 }
 
+p {
+  margin: 0;
+  padding: 0 0.75rem;
+  color: var(--quiet);
+}
+
 button {
   position: relative;
   width: 100%;
-  padding: 0.55rem 0.75rem 0.55rem 2.25rem;
+  padding: 0.45rem 0.75rem 0.45rem 2.3rem;
   border: 0;
-  border-radius: 0.5rem;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 200ms;
 
-  // The colour of the trail on the map.
+  // A dot in the colour of the trail. It turns into a light when the trail is lit, as on the map.
   &::before {
     position: absolute;
-    top: 0.95rem;
-    left: 0.75rem;
-    width: 0.65rem;
-    height: 0.65rem;
+    top: 0.85rem;
+    left: 0.85rem;
+    width: 0.6rem;
+    height: 0.6rem;
     border-radius: 50%;
     background: var(--color);
     content: '';
   }
 
   &.lit {
-    background: rgb(255 255 255 / 8%);
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color) 28%, transparent),
+      transparent
+    );
 
     &::before {
-      box-shadow: 0 0 0.6rem 0.2rem var(--color);
+      background: radial-gradient(circle, #fffaf0 0 28%, var(--color) 48%);
+      box-shadow: 0 0 0.6rem 0.15rem var(--color);
     }
+  }
+
+  &:not(.lit) .subject {
+    opacity: 0.78;
   }
 
   &[aria-pressed='true'] {
     outline: 1px solid var(--color);
+    outline-offset: -1px;
   }
 
   &:focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
   }
 }
 
 .subject {
   display: block;
-  font-size: 1.05rem;
-  line-height: 1.35;
+  font-size: 1.1rem;
+  line-height: 1.25;
 }
 
+// Only read out by screen readers. The caption on the map shows it for the lit trail.
 .detail {
-  color: #a3a3ad;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-p.detail {
-  margin: 0;
-  padding: 0 0.75rem;
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

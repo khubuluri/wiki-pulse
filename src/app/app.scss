@@ -1,70 +1,124 @@
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  background: #131316;
-  color: #f2f2f5;
+  background: var(--back);
+  color: var(--text);
+  font-family: var(--font);
 }
 
 header {
   display: flex;
   align-items: baseline;
   gap: 1rem;
-  padding: 0 1rem;
+  padding: 1.25rem 1.25rem 1rem;
+
+  p {
+    margin: 0;
+    color: var(--quiet);
+    font-size: 0.95rem;
+    font-style: italic;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+h1 {
+  margin: 0;
+  font: 400 2rem/1 var(--title-font);
 }
 
 main {
   display: grid;
   flex: 1;
-  grid-template-columns: 1fr 24rem;
+  grid-template-rows: 1fr 1fr;
   min-height: 0;
-
-  @media (width < 48rem) {
-    grid-template-rows: 1fr 1fr;
-    grid-template-columns: 1fr;
-  }
-}
-
-.panel {
-  overflow-y: auto;
-  scrollbar-color: #44444d transparent;
 }
 
 .map {
   position: relative;
 }
 
+.panel {
+  overflow-y: auto;
+  scrollbar-color: color-mix(in srgb, var(--quiet) 35%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
 .moment {
   position: absolute;
   z-index: 1;
   top: 1rem;
-  left: 1rem;
+  left: 1.25rem;
   margin: 0;
-  padding: 0.25rem 0.75rem;
-  border-radius: 1rem;
-  background: rgb(0 0 0 / 70%);
-  color: #fff;
+  color: var(--quiet);
+  font-size: 0.95rem;
+  font-style: italic;
   font-variant-numeric: tabular-nums;
 }
 
 .caption {
   position: absolute;
   z-index: 1;
-  bottom: 3rem;
-  left: 1rem;
-  max-width: min(32rem, 100% - 4rem);
+  right: 1.25rem;
+  bottom: 3.25rem;
+  left: 1.25rem;
+  max-width: 30rem;
   margin: 0;
-  padding: 0.75rem 1rem;
-  border-left: 3px solid var(--color);
-  border-radius: 0.25rem;
-  background: rgb(0 0 0 / 70%);
-  font-size: 1.15rem;
-  line-height: 1.4;
+  font: 400 1.2rem/1.25 var(--title-font);
+  text-shadow:
+    0 0 0.4rem var(--back),
+    0 0 1.2rem var(--back),
+    0 0 2rem var(--back);
   // The map underneath can still be dragged and clicked.
   pointer-events: none;
+}
 
-  @media (width < 48rem) {
-    bottom: 4rem;
-    font-size: 1rem;
+// The map fills the whole page, and everything else lies on top of it.
+@media (width >= 48rem) {
+  header {
+    position: absolute;
+    z-index: 2;
+    padding: 1.5rem 2rem;
+    pointer-events: none;
+  }
+
+  main {
+    display: block;
+  }
+
+  .map {
+    position: absolute;
+    inset: 0;
+  }
+
+  .moment {
+    top: 4.4rem;
+    left: 2rem;
+  }
+
+  .caption {
+    bottom: 2.25rem;
+    left: 2rem;
+    font-size: clamp(1.2rem, 1.75vw, 1.6rem);
+  }
+
+  // The map only gets darker towards the edge. Its width is also in edit-map.ts.
+  .panel {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: 26rem;
+    padding: 1rem 1rem 0 4rem;
+    // Keeps a long list off the map credits.
+    border-bottom: 2.75rem solid transparent;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--back) 88%, transparent) 5rem
+    );
   }
 }
