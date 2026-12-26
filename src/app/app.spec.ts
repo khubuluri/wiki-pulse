@@ -22,12 +22,19 @@ describe('App', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the count and the trails in words', async () => {
+  it('shows how much is edited, and the trails in words', async () => {
     const trails = signal<readonly DescribedTrail[]>([]);
     TestBed.overrideProvider(DescribedTrailsService, { useValue: { trails } });
     const fixture = TestBed.createComponent(App);
     const page = fixture.nativeElement as HTMLElement;
+    const count = async () => {
+      await fixture.whenStable();
+      return page.querySelector('.count')?.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    expect(await count()).toBe('');
     FakeEventSource.last.sendEdit('Tbilisi');
+    FakeEventSource.last.sendEdit('Batumi');
+    expect(await count()).toBe('2 Wikipedia edits in 11 languages in the last 20 minutes');
     trails.set([
       {
         editor: 'A',
@@ -39,7 +46,6 @@ describe('App', () => {
     ]);
     await fixture.whenStable();
 
-    expect(page.querySelector('header')?.textContent).toContain('Edits received: 1');
     expect(page.querySelector('app-trail-list li')?.textContent).toContain('Churches in Georgia');
   });
 
@@ -79,17 +85,26 @@ describe('App', () => {
       const page = fixture.nativeElement as HTMLElement;
       return page.querySelector('.moment')?.textContent?.replace(/\s+/g, ' ').trim();
     };
+    const isLit = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.moment')?.classList.contains('live');
     expect(await label()).toBe('Last 20 minutes');
 
     FakeEventSource.last.send(recentChange({ timestamp: 1 }));
     expect(await label()).toBe('Last 20 minutes · 09:05');
+    FakeEventSource.last.onopen?.();
+    await label();
+    expect(isLit()).toBe(false);
+    FakeEventSource.last.onerror?.();
 
     playback.playhead.set(null);
     expect(await label()).toBe('Reconnecting…');
+    expect(isLit()).toBe(false);
     FakeEventSource.last.onopen?.();
     expect(await label()).toBe('Live');
+    expect(isLit()).toBe(true);
     FakeEventSource.last.onerror?.();
     expect(await label()).toBe('Reconnecting…');
+    expect(isLit()).toBe(false);
   });
 
   it('says when it is a quiet hour', async () => {

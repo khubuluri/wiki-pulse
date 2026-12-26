@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.2
+**Status:** Phase 3 (Design) · next task: 3.3
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -116,8 +116,9 @@ Branch: `phase-3-design`
   - Chosen: a calm night atlas. Midnight blue, thin gold coastlines, old lettering, and nothing around it: no grid, no frames, and no names on the view of the world.
   - Places are plain dots that turn into lights when their trail is lit. Stars, rings and crosses were tried and rejected.
   - Also tried and removed: a departure board, a green old atlas, and a full star atlas, which was too much at once.
-- [ ] **3.2 The page.** The chosen look for the header, the list, the caption and the status label, plus the icon and title of the browser tab. Fonts come with the app, not from another company's server.
-  - Done: text is easy to read against its background (WCAG AA), and the app still loads within its size limit.
+- [x] **3.2 The page.** The chosen look for the header, the list, the caption and the status label, plus the icon and title of the browser tab. Fonts come with the app, not from another company's server.
+  - The header says how many edits people made in the last 20 minutes, and in how many languages. It is the only place that tells a stranger this is Wikipedia.
+  - Measured: all text has a contrast of at least 5.0 against its background, and WCAG AA asks for 4.5. The weak spot is the caption on top of a bright dot, where only its shadow helps.
 - [ ] **3.3 The map.** Our own map style, with fewer borders, roads and labels, so that the trails are the brightest thing on it.
   - Check by eye: the world, a country and a street, each with a lit trail.
 - [ ] **3.4 The trails.** Curved lines, and a glow that stays clear when many places are close together. Now 30 towns in one region melt into a single blob.

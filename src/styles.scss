@@ -1,5 +1,4 @@
 @use '@fontsource-variable/newsreader';
-@use '@fontsource-variable/newsreader/wght-italic.css' as italic;
 @use '@fontsource/im-fell-english/400.css' as fell;
 @use '@fontsource/im-fell-english/400-italic.css' as fell-italic;
 
@@ -23,6 +22,8 @@
 
 body {
   margin: 0;
+  // The same as the app's, so that nothing white flashes up while it loads.
+  background: var(--back);
 }
 
 // The credits are required, but should not be the brightest thing on the page.

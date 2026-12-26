@@ -1,8 +1,8 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
+import { LANGUAGES } from './models/language';
 import { DescribedTrailsService } from './services/described-trails-service';
 import { EditFeedService } from './services/edit-feed-service';
-import { EditsService } from './services/edits-service';
 import { HighlightService } from './services/highlight-service';
 import { PlaybackService } from './services/playback-service';
 import { TrailService } from './services/trail-service';
@@ -10,18 +10,19 @@ import { EditMap } from './components/edit-map/edit-map';
 import { TrailList } from './components/trail-list/trail-list';
 
 @Component({
-  imports: [DatePipe, EditMap, TrailList],
+  imports: [DatePipe, DecimalPipe, EditMap, TrailList],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
 export class App {
   protected readonly connected = inject(EditFeedService).connected;
-  protected readonly edits = inject(EditsService);
   protected readonly playback = inject(PlaybackService);
   protected readonly trails = inject(TrailService);
   protected readonly described = inject(DescribedTrailsService);
   private readonly highlight = inject(HighlightService);
+
+  protected readonly languageCount = Object.keys(LANGUAGES).length;
 
   /** Trails light up by themselves in the order of the list, once the recent edits have played. */
   protected readonly turns = computed(() =>

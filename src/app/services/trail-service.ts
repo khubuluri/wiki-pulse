@@ -9,7 +9,7 @@ import { ConfirmedPlacesService } from './confirmed-places-service';
 import { EditsService } from './edits-service';
 import { findOldEdits } from './old-edits';
 import { PlaybackService } from './playback-service';
-import { RecentEditsService } from './recent-edits-service';
+import { LOAD_MINUTES, RecentEditsService } from './recent-edits-service';
 import { MAX_GAP_MS, findTrails, isLit } from './trails';
 
 /** With fewer trails than this when the page opens, it is a quiet hour. */
@@ -37,6 +37,12 @@ export class TrailService {
   readonly now = computed(
     () => new Date(this.edits().reduce((newest, { time }) => Math.max(newest, time.getTime()), 0)),
   );
+
+  /** All edits of the last 20 minutes, with or without a place. Older ones are kept for a while. */
+  readonly recentCount = computed(() => {
+    const oldest = this.now().getTime() - LOAD_MINUTES * 60_000;
+    return this.edits().filter(({ time }) => time.getTime() >= oldest).length;
+  });
 
   private readonly editsAtPlaces = computed(() => {
     const placeByArticle = this.placeByArticle();

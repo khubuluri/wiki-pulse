@@ -10,17 +10,10 @@
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 1rem;
+  gap: 0.4rem 1.25rem;
   padding: 1.25rem 1.25rem 1rem;
-
-  p {
-    margin: 0;
-    color: var(--quiet);
-    font-size: 0.95rem;
-    font-style: italic;
-    font-variant-numeric: tabular-nums;
-  }
 }
 
 h1 {
@@ -45,16 +38,24 @@ main {
   scrollbar-width: thin;
 }
 
-.moment {
-  position: absolute;
-  z-index: 1;
-  top: 1rem;
-  left: 1.25rem;
+.moment,
+.count {
   margin: 0;
   color: var(--quiet);
-  font-size: 0.95rem;
-  font-style: italic;
+  font: italic 400 1.05rem var(--title-font);
+}
+
+// Digits of the same width, so that the text beside a changing number stays still.
+.moment,
+.number {
   font-variant-numeric: tabular-nums;
+}
+
+.count {
+  flex-basis: 100%;
+  // Keeps its place while the first edits load.
+  min-height: 1.3em;
+  text-wrap: balance;
 }
 
 .caption {
@@ -74,6 +75,22 @@ main {
   pointer-events: none;
 }
 
+// Turns into a light when the app is live, like the dots on the map.
+.moment::before {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--quiet) 50%, transparent);
+  content: '';
+}
+
+.moment.live::before {
+  background: #ffe9b0;
+  box-shadow: 0 0 0.5rem 0.1rem #f2b84b;
+}
+
 // The map fills the whole page, and everything else lies on top of it.
 @media (width >= 48rem) {
   header {
@@ -90,11 +107,6 @@ main {
   .map {
     position: absolute;
     inset: 0;
-  }
-
-  .moment {
-    top: 4.4rem;
-    left: 2rem;
   }
 
   .caption {
