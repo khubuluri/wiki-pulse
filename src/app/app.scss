@@ -46,3 +46,25 @@ main {
   color: #fff;
   font-variant-numeric: tabular-nums;
 }
+
+.caption {
+  position: absolute;
+  z-index: 1;
+  bottom: 3rem;
+  left: 1rem;
+  max-width: min(32rem, 100% - 4rem);
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--color);
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 70%);
+  font-size: 1.15rem;
+  line-height: 1.4;
+  // The map underneath can still be dragged and clicked.
+  pointer-events: none;
+
+  @media (width < 48rem) {
+    bottom: 4rem;
+    font-size: 1rem;
+  }
+}

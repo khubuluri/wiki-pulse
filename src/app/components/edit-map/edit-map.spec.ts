@@ -1,13 +1,17 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Map as MapLibreMap } from 'maplibre-gl';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
+import { HighlightService } from '../../services/highlight-service';
+import { TrailService } from '../../services/trail-service';
 import { EditMap } from './edit-map';
 
 // MapLibre needs WebGL, which the test environment does not have.
 const mapLibre = vi.hoisted(() => {
   const sources = { dots: { setData: vi.fn() }, line: { setData: vi.fn() } };
   const canvas = { style: { cursor: '' } };
+  const container = { clientWidth: 1000, clientHeight: 1000 };
   const map = {
     on: vi.fn(),
     addSource: vi.fn(),
@@ -15,14 +19,14 @@ const mapLibre = vi.hoisted(() => {
     getSource: vi.fn((id: 'dots' | 'line') => sources[id]),
     queryRenderedFeatures: vi.fn((): unknown[] => []),
     getCanvas: () => canvas,
-    getContainer: () => ({ clientWidth: 1000, clientHeight: 1000 }),
+    getContainer: () => container,
     // One degree is ten pixels, with longitude 0 and latitude 0 in the top left corner.
     project: ([longitude, latitude]: number[]) => ({ x: longitude * 10, y: latitude * 10 }),
     fitBounds: vi.fn(),
     flyTo: vi.fn(),
     remove: vi.fn(),
   };
-  return { sources, map, canvas };
+  return { sources, map, canvas, container };
 });
 
 vi.mock('maplibre-gl', () => ({
@@ -43,14 +47,23 @@ const tbilisi: Place = {
 
 describe('EditMap', () => {
   let fixture: ComponentFixture<EditMap>;
+  const lit = signal<readonly Trail[]>([]);
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    TestBed.configureTestingModule({
+      providers: [{ provide: TrailService, useValue: { trails: lit } }],
+    });
     fixture = TestBed.createComponent(EditMap);
     fixture.componentRef.setInput('places', [tbilisi]);
-    fixture.componentRef.setInput('trails', []);
-    await fixture.whenStable();
+    await setTrails();
   });
+
+  const setTrails = async (...trails: Trail[]) => {
+    lit.set(trails);
+    fixture.componentRef.setInput('trails', trails);
+    await fixture.whenStable();
+  };
 
   const finishLoading = async () => {
     await fire('load');
@@ -95,10 +108,6 @@ describe('EditMap', () => {
       editor,
       stops: places.map((place) => ({ place, time: new Date() })),
     });
-    const setTrails = async (...trails: Trail[]) => {
-      fixture.componentRef.setInput('trails', trails);
-      await fixture.whenStable();
-    };
     const line = () =>
       drawn('line')[0]?.geometry.coordinates.map(([longitude]: number[]) => longitude);
 
@@ -155,6 +164,42 @@ describe('EditMap', () => {
       ]);
     });
 
+    it('flies to a trail chosen in the list, but not again when it grows', async () => {
+      const { selected } = TestBed.inject(HighlightService);
+      selected.set('A');
+      await fixture.whenStable();
+      expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(1);
+      await setTrails(trail('A', porto, lisbon, faro));
+      expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(1);
+
+      // Somebody may have moved the map away since.
+      selected.set('A');
+      await fixture.whenStable();
+      expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes back to the world when the clicked trail disappears', async () => {
+      await pointAt(porto);
+      await fire('click');
+      await setTrails(trail('B', faro, sagres));
+      expect(mapLibre.map.flyTo).toHaveBeenCalledOnce();
+    });
+
+    it('leaves room for the caption below a trail, also on a small screen', async () => {
+      const paddingOn = async (clientWidth: number, clientHeight: number) => {
+        Object.assign(mapLibre.container, { clientWidth, clientHeight });
+        TestBed.inject(HighlightService).selected.set('A');
+        await fixture.whenStable();
+        return (mapLibre.map.fitBounds.mock.lastCall as unknown[])[1];
+      };
+      expect(await paddingOn(400, 200)).toMatchObject({
+        padding: { top: 30, bottom: 90, left: 60, right: 60 },
+      });
+      expect(await paddingOn(1000, 1000)).toMatchObject({
+        padding: { top: 80, bottom: 180, left: 80, right: 80 },
+      });
+    });
+
     it('does not move the map without a click on a trail', async () => {
       await pointAt(porto);
       await pointAt();
@@ -193,9 +238,9 @@ describe('EditMap', () => {
     };
     const line = () =>
       drawn('line')[0]?.geometry.coordinates.map(([longitude]: number[]) => longitude);
-    const start = async (trails: Trail[], autoHighlight = true) => {
-      fixture.componentRef.setInput('trails', trails);
-      fixture.componentRef.setInput('autoHighlight', autoHighlight);
+    const start = async (trails: Trail[], turns = trails.map(({ editor }) => editor)) => {
+      await setTrails(...trails);
+      fixture.componentRef.setInput('turns', turns);
       await finishLoading();
       await wait(0);
     };
@@ -213,6 +258,15 @@ describe('EditMap', () => {
       expect(line()).toEqual([2, 12]);
       await wait(5);
       expect(line()).toEqual([1, 11]);
+    });
+
+    it('follows the given order', async () => {
+      await start([a, b, c], ['C', 'A']);
+      expect(line()).toEqual([3, 13]);
+      await wait(5);
+      expect(line()).toEqual([1, 11]);
+      await wait(5);
+      expect(line()).toEqual([3, 13]);
     });
 
     it('stops when the map is touched, and carries on ten seconds later', async () => {
@@ -245,7 +299,8 @@ describe('EditMap', () => {
       await start([a, b]);
       await pointAt(a.stops[0].place);
       await fire('click');
-      fixture.componentRef.setInput('trails', [b]);
+      await setTrails(b);
+      fixture.componentRef.setInput('turns', ['B']);
       await wait(5);
       expect(line()).toEqual([2, 12]);
     });
@@ -257,22 +312,22 @@ describe('EditMap', () => {
       expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
     });
 
-    it('skips trails that are too small or off the screen', async () => {
-      await start([trail('small', 1, 3), trail('outside', -50, -20), a]);
-      expect(line()).toEqual([1, 11]);
+    it('gives small trails a turn, but skips those off the screen', async () => {
+      await start([trail('small', 1, 1.1), trail('outside', -50, -20), a]);
+      expect(line()).toEqual([1, 1.1]);
       await wait(5);
       expect(line()).toEqual([1, 11]);
     });
 
-    it('does nothing until it is switched on, or without trails', async () => {
-      await start([a], false);
+    it('does nothing until it is given turns, or without trails', async () => {
+      await start([a], []);
       expect(line()).toBeUndefined();
 
-      fixture.componentRef.setInput('autoHighlight', true);
+      fixture.componentRef.setInput('turns', ['A']);
       await wait(5);
       expect(line()).toEqual([1, 11]);
 
-      fixture.componentRef.setInput('trails', []);
+      await setTrails();
       await wait(5);
       expect(line()).toBeUndefined();
     });
