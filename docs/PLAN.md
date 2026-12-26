@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.3
+**Status:** Phase 3 (Design) · next task: 3.4
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -119,7 +119,10 @@ Branch: `phase-3-design`
 - [x] **3.2 The page.** The chosen look for the header, the list, the caption and the status label, plus the icon and title of the browser tab. Fonts come with the app, not from another company's server.
   - The header says how many edits people made in the last 20 minutes, and in how many languages. It is the only place that tells a stranger this is Wikipedia.
   - Measured: all text has a contrast of at least 5.0 against its background, and WCAG AA asks for 4.5. The weak spot is the caption on top of a bright dot, where only its shadow helps.
-- [ ] **3.3 The map.** Our own map style, with fewer borders, roads and labels, so that the trails are the brightest thing on it.
+- [x] **3.3 The map.** Our own map style, with fewer borders, roads and labels, so that the trails are the brightest thing on it.
+  - Roads are thin and appear step by step: motorways, then main roads, then streets with their names. Later and fewer looked too empty.
+  - No borders at sea, no railways or footpaths. Only countries are written in capitals.
+  - Names come from OpenStreetMap, so a few look odd. The map service offers only one font.
   - Check by eye: the world, a country and a street, each with a lit trail.
 - [ ] **3.4 The trails.** Curved lines, and a glow that stays clear when many places are close together. Now 30 towns in one region melt into a single blob.
   - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
