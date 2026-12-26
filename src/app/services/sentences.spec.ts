@@ -55,6 +55,13 @@ describe('describeTrail', () => {
     expect(subjectOf(null, [], { countryCount: 6 })).toBe('Places across 6 countries');
   });
 
+  it('does not say where countries are', () => {
+    expect(subjectOf('country', [], { countryCount: 6 })).toBe('Countries');
+    expect(subjectOf('country', [], { countryCount: 6, isKindWhole: false })).toBe(
+      'Countries and other places',
+    );
+  });
+
   it('never says "across 1 country" when it does not know where the rest are', () => {
     expect(subjectOf('church', [], { countryCount: 1 })).toBe('Churches');
     expect(subjectOf(null, [], { countryCount: 1 })).toBe('Various places');

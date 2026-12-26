@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 2 (Sentences) · 2.5 done · next task: 2.6
+**Status:** Phase 2 (Sentences) done · next: Phase 3 (Design)
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -101,7 +101,11 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
   - [x] First: the map stopped switching between trails by itself, because any mouse signal paused it, even from a mouse that lay still. Now only clicks, taps, scrolling and keys do.
   - Trails light up by themselves in the order of the list. Small ones get a turn too, because the caption says what they are.
   - Done: tests cover both directions, the keyboard, and a trail that disappears while selected.
-- [ ] **2.6 Confirm the numbers.** Requests, time until the first sentence, and the share of specific sentences.
+- [x] **2.6 Confirm the numbers.** Requests, time until the first sentence, and the share of specific sentences.
+  - At most 50 requests in any minute, in a run of 100 seconds.
+  - First sentence after 4.7, 6.6 and 6.9 seconds in three runs. Wikidata's answer alone took between 0.4 and 2.5 seconds.
+  - 147 trails at 12 moments on 10, 15 and 19 December, at four times of day: 49% name a kind of place, 32% only a country, and 19% neither. It varies a lot, from 4 of 6 to 6 of 18.
+  - 22 sentences compared with their places: all of them true. "Countries across 6 countries" was found on the way and fixed.
 
 **Phase 2 is done when** every sentence is true and reads naturally: 20 real ones, read aloud and compared with their places.
 
