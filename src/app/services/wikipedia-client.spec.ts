@@ -95,6 +95,34 @@ describe('WikipediaClient', () => {
     expect(results).toEqual(['A arrived', 'B arrived']);
   });
 
+  it('asks Wikidata questions within the same limit', () => {
+    for (let i = 0; i < 59; i++) get('page');
+    expect(answerAll()).toBe(59);
+    ['SELECT 1', 'SELECT 2'].forEach((query) => client.queryWikidata(query).subscribe());
+
+    const [first, ...others] = sentAfter(0);
+    expect(others).toEqual([]);
+    expect(first.request.url).toBe('https://query-next.wikidata.org/sparql');
+    expect(first.request.params.get('query')).toBe('SELECT 1');
+    expect(first.request.headers.get('Accept')).toBe('application/sparql-results+json');
+    first.flush({});
+    expect(answerAll()).toBe(0);
+    vi.advanceTimersByTime(60_000);
+    expect(answerAll()).toBe(1);
+  });
+
+  it('carries on with Wikipedia while only the query service asks for a pause', () => {
+    client.queryWikidata('SELECT 1').subscribe(() => results.push('answer arrived'));
+    sentAfter(0)[0].flush(...slowDown('45'));
+    get('A');
+    sentAfter(0)[0].flush({});
+    expect(results).toEqual(['A arrived']);
+
+    expect(sentAfter(44_999)).toEqual([]);
+    sentAfter(1)[0].flush({});
+    expect(results).toEqual(['A arrived', 'answer arrived']);
+  });
+
   it('gives up after being told to slow down three times', () => {
     get('A');
     for (let attempt = 0; attempt < 3; attempt++) {

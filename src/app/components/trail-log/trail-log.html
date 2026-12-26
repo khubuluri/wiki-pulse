@@ -18,6 +18,9 @@
               stop.time | date: 'HH:mm:ss'
             }}</time>
             <span [attr.lang]="stop.place.language">{{ stop.place.title }}</span>
+            @if (factsById().get(stop.place.id); as facts) {
+              <strong>{{ describe(facts) }}</strong>
+            }
             <code
               >[{{ stop.place.latitude | number: '1.2-2' }},
               {{ stop.place.longitude | number: '1.2-2' }}]</code

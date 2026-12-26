@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { KINDS } from '../../models/kind';
+import { PlaceFacts } from '../../models/place-facts';
 import { Trail } from '../../models/trail';
+import { PlaceFactsService } from '../../services/place-facts-service';
 import { TrailService } from '../../services/trail-service';
 import { TrailLog } from './trail-log';
 
@@ -20,15 +23,20 @@ describe('TrailLog', () => {
   const keepMs = signal(15 * 60_000);
   const groups = signal<readonly Trail[]>([]);
   const trails = signal<readonly Trail[]>([]);
+  const factsById = signal<ReadonlyMap<string, PlaceFacts>>(new Map());
 
   beforeEach(() => {
     now.set(new Date(NOW));
     const trail = group('aaaa-1', 9, 8, 5);
     trails.set([trail]);
+    factsById.set(new Map());
     groups.set([trail, group('bbbb-2', 4, 1), group('cccc-3', 16)]);
     const trailService = { groups, trails, placedEdits: signal([]), now, keepMs };
     TestBed.configureTestingModule({
-      providers: [{ provide: TrailService, useValue: trailService }],
+      providers: [
+        { provide: TrailService, useValue: trailService },
+        { provide: PlaceFactsService, useValue: { factsById } },
+      ],
     });
     fixture = TestBed.createComponent(TrailLog);
     fixture.detectChanges();
@@ -54,6 +62,23 @@ describe('TrailLog', () => {
     trails.set([]);
     fixture.detectChanges();
     expect(textOf('h2')[0]).toBe('Trails (0)');
+  });
+
+  it('says what each place is and where, once that is known', () => {
+    expect(textOf('article:first-of-type strong')).toEqual([]);
+
+    const kinds = KINDS.filter(({ one }) => ['river', 'building'].includes(one));
+    factsById.set(
+      new Map([
+        ['Q0', { kinds, countries: ['BY', 'LT'] }],
+        ['Q1', { kinds: [], countries: [] }],
+      ]),
+    );
+    fixture.detectChanges();
+    expect(textOf('article:first-of-type strong').slice(0, 2)).toEqual([
+      'river · Belarus and Lithuania',
+      'unknown kind · unknown country',
+    ]);
   });
 
   it('can list an editor twice, which happens in a quiet hour', () => {
