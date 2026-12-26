@@ -2,13 +2,13 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { PlaceFacts } from '../../models/place-facts';
 import { Trail } from '../../models/trail';
+import { countryName } from '../../services/country-names';
 import { PlaceFactsService } from '../../services/place-facts-service';
 import { trailColor } from '../../services/trail-colors';
+import { TrailText, describeTrail } from '../../services/sentences';
 import { findTheme } from '../../services/themes';
 import { TrailService } from '../../services/trail-service';
 import { MIN_PLACES, isLit } from '../../services/trails';
-
-const COUNTRY_NAMES = new Intl.DisplayNames('en', { type: 'region' });
 
 /** Temporary: shows the trail data as text until trails are drawn on the map. */
 @Component({
@@ -48,19 +48,19 @@ export class TrailLog {
     return `${editor} ${stops[0].time.getTime()}`;
   }
 
-  /** Such as "mostly churches · Finland". Places that are still being looked up do not count yet. */
-  protected theme({ stops }: Trail): string {
-    const known = stops.flatMap(({ place }) => this.factsById().get(place.id) ?? []);
-    if (known.length < MIN_PLACES) return '…';
+  /** Places that are still being looked up do not count yet. */
+  protected text({ stops }: Trail): TrailText | null {
+    const known = stops.filter(({ place }) => this.factsById().has(place.id));
+    if (known.length < MIN_PLACES) return null;
 
-    const { kind, countries, isWhole, countryCount } = findTheme(known);
-    const where = countries.map((code) => COUNTRY_NAMES.of(code)).join(' and ');
-    return `${isWhole ? '' : 'mostly '}${kind?.many ?? 'places'} · ${where || `${countryCount} countries`}`;
+    const theme = findTheme(known.flatMap(({ place }) => this.factsById().get(place.id) ?? []));
+    const duration = known[known.length - 1].time.getTime() - known[0].time.getTime();
+    return describeTrail(theme, known.length, duration);
   }
 
   /** Such as "church · Finland". */
   protected describe({ kinds, countries }: PlaceFacts): string {
-    const country = countries.map((code) => COUNTRY_NAMES.of(code)).join(' and ');
+    const country = countries.map((code) => countryName(code)).join(' and ');
     return `${kinds[0]?.one ?? 'unknown kind'} · ${country || 'unknown country'}`;
   }
 

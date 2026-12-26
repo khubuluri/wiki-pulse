@@ -2,6 +2,8 @@
 export interface Kind {
   /** The Wikidata ID. More specific entries there belong to it too, such as a Gothic church. */
   readonly id: string;
+  /** More IDs that mean the same, where Wikidata has no single one for all. */
+  readonly also?: readonly string[];
   readonly one: string;
   readonly many: string;
   /** Covers so much that it only helps when nothing else fits, and it is true of every place. */
@@ -101,9 +103,15 @@ export const KINDS: readonly Kind[] = [
   { id: 'Q515', one: 'city', many: 'cities' },
   { id: 'Q3957', one: 'town', many: 'towns' },
   { id: 'Q188509', one: 'suburb', many: 'suburbs' },
-  { id: 'Q15284', one: 'municipality', many: 'municipalities' },
+  { id: 'Q107390', one: 'state', many: 'states' },
+  { id: 'Q34876', one: 'province', many: 'provinces' },
+  { id: 'Q6465', one: 'department', many: 'departments' },
+  { id: 'Q184188', also: ['Q18524218', 'Q23058'], one: 'canton', many: 'cantons' },
+  { id: 'Q28575', also: ['Q47168'], one: 'county', many: 'counties' },
+  { id: 'Q149621', also: ['Q1149652'], one: 'district', many: 'districts' },
+  { id: 'Q102496', also: ['Q4976993'], one: 'parish', many: 'parishes' },
   { id: 'Q123705', one: 'neighbourhood', many: 'neighbourhoods' },
-  { id: 'Q486972', one: 'settlement', many: 'settlements', isVague: true },
+  { id: 'Q486972', also: ['Q15284'], one: 'town or village', many: 'towns and villages' },
   { id: 'Q174782', one: 'square', many: 'squares' },
   { id: 'Q79007', one: 'street', many: 'streets' },
   { id: 'Q34442', one: 'road', many: 'roads' },
@@ -111,5 +119,4 @@ export const KINDS: readonly Kind[] = [
   { id: 'Q1076486', one: 'sports venue', many: 'sports venues' },
   { id: 'Q3947', one: 'house', many: 'houses', isVague: true },
   { id: 'Q41176', one: 'building', many: 'buildings', isVague: true },
-  { id: 'Q56061', one: 'region', many: 'regions', isVague: true },
 ];

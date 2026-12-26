@@ -12,7 +12,11 @@
         <small>disappears in {{ timeLeft(group) | date: 'mm:ss' : 'UTC' }}</small>
       </h3>
       @if (group.stops.length >= minPlaces) {
-        <p class="theme">{{ theme(group) }}</p>
+        @if (text(group); as text) {
+          <p class="theme">
+            <strong>{{ text.subject }}</strong> · {{ text.detail }}<br />{{ text.sentence }}
+          </p>
+        }
       }
       <ol>
         @for (stop of group.stops; track stop.place.id) {
