@@ -3,9 +3,21 @@
 @if (shown().length > 0) {
   <ul>
     @for (trail of shown(); track trail.editor) {
-      <li [style.--color]="trail.color">
-        <p class="subject">{{ trail.text.subject }}</p>
-        <p class="detail">{{ trail.text.detail }}</p>
+      <li>
+        <button
+          type="button"
+          [style.--color]="trail.color"
+          [class.lit]="trail.editor === highlight.trail()?.editor"
+          [attr.aria-pressed]="trail.editor === highlight.selected()"
+          (click)="toggle(trail.editor)"
+          (pointerenter)="highlight.hovered.set(trail.editor)"
+          (pointerleave)="highlight.hovered.set(undefined)"
+          (focus)="onFocus($event, trail.editor)"
+          (blur)="highlight.hovered.set(undefined)"
+        >
+          <span class="subject">{{ trail.text.subject }}</span>
+          <span class="detail">{{ trail.text.detail }}</span>
+        </button>
       </li>
     }
   </ul>

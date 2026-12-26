@@ -4,6 +4,7 @@ import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '..
 import { App } from './app';
 import { DescribedTrail } from './models/described-trail';
 import { DescribedTrailsService } from './services/described-trails-service';
+import { HighlightService } from './services/highlight-service';
 
 describe('App', () => {
   let playback: ReturnType<typeof fakePlayback>;
@@ -40,6 +41,34 @@ describe('App', () => {
 
     expect(page.querySelector('header')?.textContent).toContain('Edits received: 1');
     expect(page.querySelector('app-trail-list li')?.textContent).toContain('Churches in Georgia');
+  });
+
+  it('describes the lit trail on the map, and gives trails a turn once it is live', async () => {
+    const described = ['A', 'B'].map((editor) => ({
+      editor,
+      color: '#ff0000',
+      text: { subject: '', detail: '', sentence: `Someone is editing ${editor}.` },
+      rank: 0,
+      startedAt: new Date(),
+    }));
+    const lit = signal<{ editor: string } | undefined>(undefined);
+    TestBed.overrideProvider(DescribedTrailsService, { useValue: { trails: signal(described) } });
+    TestBed.overrideProvider(HighlightService, {
+      useValue: { trail: lit, selected: signal(undefined), hovered: signal(undefined) },
+    });
+    playback.playhead.set(new Date());
+    const fixture = TestBed.createComponent(App);
+    const caption = async () => {
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).querySelector('.caption')?.textContent;
+    };
+    expect(await caption()).toBeUndefined();
+    lit.set({ editor: 'B' });
+    expect(await caption()).toBe('Someone is editing B.');
+
+    expect(fixture.componentInstance['turns']()).toEqual([]);
+    playback.playhead.set(null);
+    expect(fixture.componentInstance['turns']()).toEqual(['A', 'B']);
   });
 
   it('says whether the map shows the last 20 minutes, is live or is reconnecting', async () => {
