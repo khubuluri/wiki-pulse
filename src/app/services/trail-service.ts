@@ -18,9 +18,6 @@ const MIN_TRAILS = 4;
 const QUIET_KEEP_MS = 35 * 60_000;
 /** Edits are kept in memory this much longer than on the map, in case their place is found late. */
 const SPARE_MS = 10 * 60_000;
-/** A trail dims this long before it leaves, in this many steps. */
-const LEAVING_MS = 3 * 60_000;
-const LEAVING_STEPS = 10;
 /** An edit counts as new for this long. Checking its place can take a few seconds. */
 const NEW_MS = 60_000;
 
@@ -103,23 +100,6 @@ export class TrailService {
     { equal: (a, b) => isSameList(a, b, isSameTrail) },
   );
 
-  /**
-   * How much is left of the trails that leave soon, by editor: from 1 down to 0. The others are not
-   * in here. It goes in steps, because the map is drawn again for every change.
-   */
-  readonly leaving = computed<ReadonlyMap<string, number>>(
-    () => {
-      const leaving = new Map<string, number>();
-      for (const { editor, stops } of this.trails()) {
-        const age = this.now().getTime() - stops[stops.length - 1].time.getTime();
-        const step = Math.ceil(((this.keepMs() - age) / LEAVING_MS) * LEAVING_STEPS);
-        if (step < LEAVING_STEPS) leaving.set(editor, step / LEAVING_STEPS);
-      }
-      return leaving;
-    },
-    { equal: (a, b) => a.size === b.size && [...a].every(([key, left]) => b.get(key) === left) },
-  );
-
   /** Places in a lit trail, and any others edited recently. Each appears once. */
   readonly places = computed<readonly Place[]>(
     () => {
@@ -140,10 +120,10 @@ export class TrailService {
   }
 
   /** Whether a place was edited just now, and not only loaded just now. */
-  isNew({ id }: Place): boolean {
+  isNew(placeId: string): boolean {
     const oldest = this.now().getTime() - NEW_MS;
     return this.editsAtPlaces().some(
-      ({ place, time }) => place.id === id && time.getTime() >= oldest,
+      ({ place, time }) => place.id === placeId && time.getTime() >= oldest,
     );
   }
 

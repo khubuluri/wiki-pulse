@@ -85,8 +85,7 @@ describe('EditMap', () => {
   let fixture: ComponentFixture<EditMap>;
   const lit = signal<readonly Trail[]>([]);
   let playback: ReturnType<typeof fakePlayback>;
-  let isNew: (place: Place) => boolean;
-  const leaving = signal<ReadonlyMap<string, number>>(new Map());
+  let isNew: (placeId: string) => boolean;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -95,13 +94,12 @@ describe('EditMap', () => {
     mapLibre.markers.length = 0;
     playback = fakePlayback();
     isNew = () => true;
-    leaving.set(new Map());
     TestBed.configureTestingModule({
       providers: [
         playback.provider,
         {
           provide: TrailService,
-          useValue: { trails: lit, leaving, isNew: (place: Place) => isNew(place) },
+          useValue: { trails: lit, isNew: (placeId: string) => isNew(placeId) },
         },
       ],
     });
@@ -203,25 +201,6 @@ describe('EditMap', () => {
     });
   });
 
-  it('dims the dots of a trail that leaves soon', async () => {
-    await setTrails({ editor: 'A', stops: [{ place: tbilisi, time: new Date() }] });
-    await finishLoading();
-    const opacity = () => {
-      const [{ paint }] = mapLibre.map.addLayer.mock.calls.find(([{ id }]) => id === 'dots')!;
-      const spec = { type: 'number' } as StylePropertySpecification;
-      const { result, value } = createExpression(paint['circle-opacity'], 'number', spec);
-      if (result === 'error') throw new Error(value.map(({ message }) => message).join());
-      return value.evaluate({ zoom: 5 }, { type: 'Point', ...drawn('dots')[0] } as never);
-    };
-    expect(opacity()).toBeCloseTo(1);
-    leaving.set(new Map([['A', 0.5]]));
-    await fixture.whenStable();
-    expect(opacity()).toBeCloseTo(0.6);
-    leaving.set(new Map([['A', 0]]));
-    await fixture.whenStable();
-    expect(opacity()).toBeCloseTo(0.2);
-  });
-
   describe('fading', () => {
     const at = (id: string, longitude: number) => ({ ...tbilisi, id, longitude });
     const trail = (editor: string, ...places: Place[]) => ({
@@ -312,7 +291,7 @@ describe('EditMap', () => {
 
     it('do not light up when they are old and only arrive late', async () => {
       await finishLoading();
-      isNew = ({ id }) => id === kutaisi.id;
+      isNew = (placeId) => placeId === kutaisi.id;
       await show(tbilisi, batumi, kutaisi);
       expect(mapLibre.markers.map(({ at }) => at)).toEqual([[42.7, 41.7]]);
     });
@@ -333,6 +312,67 @@ describe('EditMap', () => {
       vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
       await show(tbilisi);
       await show(tbilisi, batumi);
+      expect(mapLibre.markers).toEqual([]);
+    });
+  });
+
+  describe('places that leave', () => {
+    const batumi = { ...tbilisi, id: 'Q25475', longitude: 41.6 };
+    const trailA = { editor: 'A', stops: [{ place: batumi, time: new Date() }] };
+    /** Nothing on the map is new here, so every element on it is a place that leaves. */
+    const show = async (places: Place[], ...trails: Trail[]) => {
+      fixture.componentRef.setInput('places', places);
+      await setTrails(...trails);
+    };
+    const looks = () =>
+      mapLibre.markers.map(({ element: { className, style }, at }) => [
+        className,
+        at?.[0],
+        ...['--size', '--color', '--opacity'].map((name) => style.getPropertyValue(name)),
+      ]);
+    beforeEach(async () => {
+      isNew = () => false;
+      await finishLoading();
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('fade out as a copy of their dot, and are gone after that', async () => {
+      await show([tbilisi, batumi], trailA);
+      await show([]);
+      expect(looks()).toEqual([
+        ['old-place', 44.8, '4px', '#f1e6c8', '0.45'],
+        ['old-place', 41.6, '8px', trailColor('A'), '1'],
+      ]);
+
+      for (const { element } of [...mapLibre.markers]) {
+        element.dispatchEvent(new Event('animationend'));
+      }
+      expect(mapLibre.markers).toEqual([]);
+    });
+
+    it('start as faint as they were while another trail is lit', async () => {
+      const kutaisi = { ...tbilisi, id: 'Q172415', longitude: 42.7 };
+      const trailB = { editor: 'B', stops: [{ place: kutaisi, time: new Date() }] };
+      await show([tbilisi, batumi, kutaisi], trailA, trailB);
+      TestBed.inject(HighlightService).hovered.set('B');
+      await fixture.whenStable();
+      await show([kutaisi], trailB);
+      expect(looks().map((look) => look.at(-1))).toEqual(['0.25', '0.35']);
+    });
+
+    it('are gone at once during the opening playback, without motion or in a hidden tab', async () => {
+      playback.playhead.set(new Date());
+      await show([]);
+      playback.playhead.set(null);
+      await show([tbilisi]);
+
+      TestBed.inject(MotionService).toggle();
+      await show([]);
+      await show([tbilisi]);
+      TestBed.inject(MotionService).toggle();
+
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      await show([]);
       expect(mapLibre.markers).toEqual([]);
     });
   });

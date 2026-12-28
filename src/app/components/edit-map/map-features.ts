@@ -23,8 +23,6 @@ interface DotProperties extends Partial<Space> {
   readonly highlighted: boolean;
   /** Steps back while another trail is highlighted. */
   readonly dimmed: boolean;
-  /** How much is left of its trail, from 1 down to 0 when it leaves. */
-  readonly left: number;
 }
 
 interface LineProperties extends Space {
@@ -36,12 +34,11 @@ export function toDots(
   places: readonly Place[],
   trails: readonly Trail[],
   highlighted?: Trail,
-  leaving: ReadonlyMap<string, number> = new Map(),
 ): FeatureCollection<Point, DotProperties> {
-  // A place can be in several trails. The last one decides how it looks, so the highlighted one goes last.
-  const owners = new Map(
+  // A place can be in several trails. The last one decides its colour, so the highlighted one goes last.
+  const colors = new Map(
     [...trails, ...(highlighted ? [highlighted] : [])].flatMap(({ editor, stops }) =>
-      stops.map(({ place }) => [place.id, editor] as const),
+      stops.map(({ place }) => [place.id, trailColor(editor)] as const),
     ),
   );
   const gaps = highlighted ? spaces(highlighted) : new Map<string, number>();
@@ -49,22 +46,17 @@ export function toDots(
 
   return {
     type: 'FeatureCollection',
-    features: places.map(({ id, longitude, latitude }) => {
-      const owner = owners.get(id);
-      return {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [longitude, latitude] },
-        properties: {
-          placeId: id,
-          color: owner && trailColor(owner),
-          highlighted: gaps.has(id),
-          dimmed: highlighted !== undefined && !gaps.has(id),
-          // A lit trail shines until the end.
-          left: owner && !gaps.has(id) ? (leaving.get(owner) ?? 1) : 1,
-          ...(gaps.has(id) && { gap: gaps.get(id), span }),
-        },
-      };
-    }),
+    features: places.map(({ id, longitude, latitude }) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [longitude, latitude] },
+      properties: {
+        placeId: id,
+        color: colors.get(id),
+        highlighted: gaps.has(id),
+        dimmed: highlighted !== undefined && !gaps.has(id),
+        ...(gaps.has(id) && { gap: gaps.get(id), span }),
+      },
+    })),
   };
 }
 

@@ -46,7 +46,34 @@ body {
   z-index: 3;
 }
 
-// A new place on the map lights up once. MapLibre moves the element, so the light is inside it.
+// A place that leaves the map fades out as a copy of its dot. MapLibre moves the element, so what
+// can be seen is inside it.
+.old-place {
+  pointer-events: none;
+
+  &::before {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    border-radius: 50%;
+    background: var(--color);
+    animation: old-place 2s ease-in both;
+    content: '';
+  }
+}
+
+@keyframes old-place {
+  from {
+    opacity: var(--opacity);
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+// A new place lights up once.
 .new-place {
   // A single edit is only a small spark. It is warmer than the dot that it leaves behind, because
   // cream looks grey when it is see-through.

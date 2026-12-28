@@ -44,11 +44,7 @@ button {
     height: 0.6rem;
     border-radius: 50%;
     background: var(--color);
-    // Dims before the trail leaves, like its dots on the map.
-    opacity: calc(0.2 + 0.8 * var(--left));
-    transition:
-      box-shadow var(--fade),
-      opacity var(--fade);
+    transition: box-shadow var(--fade);
     content: '';
   }
 
@@ -73,15 +69,13 @@ button {
     }
 
     &::before {
-      opacity: 1;
       background: radial-gradient(circle, #fffaf0 0 28%, var(--color) 48%);
       box-shadow: 0 0 0.6rem 0.15rem var(--color);
     }
   }
 
-  // Never so dim that it is hard to read.
   &:not(.lit) .subject {
-    opacity: calc(0.5 + 0.28 * var(--left));
+    opacity: 0.78;
   }
 
   &[aria-pressed='true'] {
@@ -110,4 +104,16 @@ button {
   height: 1px;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+// Keeps its line until it has faded out. The time is 0 without motion.
+.leaving {
+  animation: leaving calc(var(--fade) * 2.5) ease-in both;
+  pointer-events: none;
+}
+
+@keyframes leaving {
+  to {
+    opacity: 0;
+  }
 }

@@ -3,11 +3,10 @@
 @if (shown().length > 0) {
   <ul>
     @for (trail of shown(); track trail.editor) {
-      <li>
+      <li animate.leave="leaving">
         <button
           type="button"
           [style.--color]="trail.color"
-          [style.--left]="leaving().get(trail.editor) ?? 1"
           [class.lit]="trail.editor === highlight.trail()?.editor"
           [attr.aria-pressed]="trail.editor === highlight.selected()"
           (click)="toggle(trail.editor)"

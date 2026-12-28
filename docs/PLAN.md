@@ -132,12 +132,12 @@ Branch: `phase-3-design`
   - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
 - [x] **3.5 The animation switch.** On by default, and the browser remembers the visitor's choice. It comes before new motion, so that every animation obeys it from the start.
   - Done: tests cover the default, the remembered choice, blocked storage, and flying to a trail and back.
-- [x] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
+- [x] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and places fade out when they leave.
   - [x] The highlight fades: one trail goes out while the next one lights up, on the map, in the list and in the sentence.
   - [x] New places light up once, large in a trail and as a small spark for a single edit. Only places edited within the last minute count as new.
   - [x] Trails take turns again 20 seconds after somebody used the map or looked at a trail, instead of 10.
-  - [x] A trail dims in its last 3 minutes, on the map and in the list, in ten steps. Its text stays readable, and a lit trail always shines fully.
-  - Done: processor use is measured before and after, side by side. The page is busy 5.0% of the time instead of 3.0%, and the whole browser uses 34% of one processor core instead of 15%, because the map is drawn again for every step of a fade. The motion switch turns this off.
+  - [x] Trails and single edits fade out once, in about 2 seconds. This replaces ten small steps over the last 3 minutes: dimmed dots look as if they cannot be clicked, and an opened card will keep its dot longer.
+  - Done: processor use is measured before and after, side by side. The page is busy 4.5% of the time instead of 2.7%, and the whole browser uses 34% of one processor core instead of 13%, because the map is drawn again for every step of the highlight's fade. The motion switch turns this off.
 - [ ] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
   - Done: each one was seen in the running app, not only in tests.
 - [ ] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
@@ -146,14 +146,17 @@ Branch: `phase-3-design`
 **Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
 
 ## Phase 4: Follow a trail
-Click through a trail with next and back. The camera moves from place to place, and at each one a popup shows a picture, the title and a short description of the place that was edited.
+Click any dot, and a card shows a picture, the title and a short summary of the place that was edited. In a trail, next and back move the camera from place to place.
 
-Measured on 199 places of real trails: 94% have a few words in English on Wikidata, 77% have an English article with an introduction, 66% have a picture there, and 6% have no English text at all. So the popup has to look good without a picture and without a text.
+Measured on 199 places of real trails: 94% have a few words in English on Wikidata, 77% have an English article with an introduction, 66% have a picture there, and 6% have no English text at all. So the card has to look good without a picture and without a text.
 
 - [ ] Load the short description, two sentences and a picture for the places of a chosen trail, through the shared request limit
-- [ ] The popup, with a link to the article, and with credit for the text and the picture as their licences ask
+- [ ] Measure how many single edits have a description, a summary and a picture. The numbers above only cover trails
+- [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
+- [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
+- [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
 - [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
-- [ ] A trail that grows or disappears while somebody is reading it
+- [ ] A trail that grows while somebody is reading it
 
 **Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
 

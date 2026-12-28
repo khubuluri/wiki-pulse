@@ -198,18 +198,6 @@ describe('toDots', () => {
     ]);
   });
 
-  it('says how much is left of a trail, but lets a lit one shine until the end', () => {
-    const [porto, kyoto, lima] = [place('Porto', 0), place('Kyoto', 1), place('Lima', 2)];
-    const trails = [trail('A', porto), trail('B', kyoto)];
-    const left = (highlighted?: Trail) =>
-      toDots([porto, kyoto, lima], trails, highlighted, new Map([['A', 0.3]])).features.map(
-        ({ properties }) => properties.left,
-      );
-    expect(left()).toEqual([0.3, 1, 1]);
-    expect(left(trails[1])).toEqual([0.3, 1, 1]);
-    expect(left(trails[0])).toEqual([1, 1, 1]);
-  });
-
   it('gives a shared place the colour of the highlighted trail', () => {
     const porto = place('Porto', 0);
     const [first, last] = [trail('A', porto), trail('B', porto)];
