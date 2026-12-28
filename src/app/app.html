@@ -2,9 +2,11 @@
   <h1>Wiki Pulse</h1>
   <p class="moment" role="status" [class.live]="playback.isLive() && connected()">
     @if (playback.playhead(); as playhead) {
-      Last 20 minutes
       @if (trails.now().getTime() > 0) {
+        Last 20 minutes
         <span aria-hidden="true">· {{ playhead | date: 'HH:mm' }}</span>
+      } @else {
+        Loading…
       }
     } @else if (!connected()) {
       Reconnecting…
@@ -37,6 +39,10 @@
   <section class="map" aria-label="Map of edited articles">
     @defer (on immediate) {
       <app-edit-map [places]="trails.places()" [trails]="trails.trails()" [turns]="turns()" />
+    } @error {
+      <div class="notice" role="status">
+        <p>The map could not be loaded. Reloading the page may help.</p>
+      </div>
     }
     <!-- A list of one, so that the next trail gets a new sentence that fades in. -->
     @for (trail of caption(); track trail.editor) {
@@ -44,6 +50,6 @@
     }
   </section>
   <section class="panel" aria-label="Trails">
-    <app-trail-list [trails]="described.trails()" />
+    <app-trail-list [trails]="described.trails()" [emptyText]="emptyText()" />
   </section>
 </main>

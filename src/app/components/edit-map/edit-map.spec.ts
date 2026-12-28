@@ -43,6 +43,7 @@ const mapLibre = vi.hoisted(() => {
     isMoving: vi.fn(() => false),
     dragPan: { enable: vi.fn() },
     getStyle: () => ({ layers: [] }),
+    setStyle: vi.fn(),
     remove: vi.fn(),
   };
   return { sources, paint, markers, map, canvas, container };
@@ -103,11 +104,14 @@ describe('EditMap', () => {
         },
       ],
     });
+    await create();
+  });
+
+  const create = async () => {
     fixture = TestBed.createComponent(EditMap);
     fixture.componentRef.setInput('places', [tbilisi]);
     await setTrails();
-  });
-
+  };
   const setTrails = async (...trails: Trail[]) => {
     lit.set(trails);
     fixture.componentRef.setInput('trails', trails);
@@ -115,11 +119,11 @@ describe('EditMap', () => {
   };
 
   const finishLoading = async () => {
-    await fire('load');
+    await fire('style.load');
   };
-  const fire = async (name: string) => {
+  const fire = async (name: string, event: object = { point: { x: 100, y: 100 } }) => {
     const [, listener] = mapLibre.map.on.mock.calls.find(([event]) => event === name)!;
-    listener({ point: { x: 100, y: 100 } });
+    listener(event);
     await fixture.whenStable();
   };
   /** Moves the pointer over the dot of this place, or over an empty part of the map. */
@@ -165,6 +169,92 @@ describe('EditMap', () => {
     await fixture.whenStable();
 
     expect(drawn('dots')).toHaveLength(2);
+  });
+
+  describe('without a map', () => {
+    const page = () => fixture.nativeElement as HTMLElement;
+    const notice = () => page().querySelector('.notice p')?.textContent;
+    const fail = () => fire('error', { error: new Error('Failed to fetch') });
+    const receiveTile = () => fire('sourcedata', { sourceId: 'openmaptiles', tile: {} });
+    const trail = { editor: 'A', stops: [{ place: tbilisi, time: new Date() }] };
+    beforeEach(() => vi.spyOn(console, 'error').mockReturnValue());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it('says that it could not be loaded, and loads it again on request', async () => {
+      expect(notice()).toBeUndefined();
+      await fail();
+      expect(notice()).toBe('The map could not be loaded.');
+
+      page().querySelector<HTMLElement>('.notice button')!.click();
+      await fixture.whenStable();
+      expect(notice()).toBeUndefined();
+      expect(mapLibre.map.setStyle).toHaveBeenCalledTimes(1);
+      await finishLoading();
+      expect(drawn('dots')).toHaveLength(1);
+    });
+
+    it('starts from nothing when it loads again after some of it had loaded', async () => {
+      await finishLoading();
+      await setTrails(trail);
+      TestBed.inject(HighlightService).hovered.set('A');
+      await fixture.whenStable();
+      await fail();
+      window.dispatchEvent(new Event('online'));
+      await fixture.whenStable();
+      mapLibre.paint['light-1-line line-opacity'] = 0;
+      mapLibre.paint['light-2-line line-opacity'] = 0;
+      fixture.componentRef.setInput('places', [tbilisi, { ...tbilisi, id: 'Q25475' }]);
+      await finishLoading();
+
+      expect(isOn('light-1') || isOn('light-2')).toBe(true);
+      expect(mapLibre.markers).toEqual([]);
+    });
+
+    it('loads again when the connection is back, but only if it is missing', async () => {
+      window.dispatchEvent(new Event('online'));
+      expect(mapLibre.map.setStyle).not.toHaveBeenCalled();
+      await fail();
+      window.dispatchEvent(new Event('online'));
+      expect(mapLibre.map.setStyle).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing about a missing tile once there is a map', async () => {
+      await fail();
+      await fire('sourcedata', { sourceId: 'dots', tile: {} });
+      await fire('sourcedata', { sourceId: 'openmaptiles' });
+      expect(notice()).toBeDefined();
+      await receiveTile();
+      expect(notice()).toBeUndefined();
+      await fail();
+      expect(notice()).toBeUndefined();
+    });
+
+    it('does not look for dots before there are any', async () => {
+      await pointAt(tbilisi);
+      expect(mapLibre.map.queryRenderedFeatures).not.toHaveBeenCalled();
+    });
+
+    it('says that the browser cannot draw it, and still gives trails a turn', async () => {
+      fixture.destroy();
+      vi.useFakeTimers();
+      vi.mocked(MapLibreMap).mockImplementationOnce(function () {
+        throw new Error('WebGL2 is required');
+      });
+      lit.set([trail]);
+      fixture = TestBed.createComponent(EditMap);
+      fixture.componentRef.setInput('places', [tbilisi]);
+      fixture.componentRef.setInput('trails', [trail]);
+      fixture.componentRef.setInput('turns', ['A']);
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(notice()).toContain('This browser cannot draw the map.');
+      expect(page().querySelector('.notice button')).toBeNull();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(TestBed.inject(HighlightService).trail()?.editor).toBe('A');
+    });
   });
 
   describe('the size of the lights', () => {
@@ -597,8 +687,14 @@ describe('EditMap', () => {
       await wait(0);
     };
 
-    // RxJS timers use intervals. Angular's own timers have to stay real.
-    beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] }));
+    beforeEach(async () => {
+      fixture.destroy();
+      vi.clearAllMocks();
+      // RxJS timers use intervals. Angular's own timers have to stay real.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      // The turns start together with the map.
+      await create();
+    });
     afterEach(() => vi.useRealTimers());
 
     const [a, b, c] = [trail('A', 1, 11), trail('B', 2, 12), trail('C', 3, 13)];

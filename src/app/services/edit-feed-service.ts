@@ -99,12 +99,19 @@ export class EditFeedService {
 
     return new Observable<RecentChange>((subscriber) => {
       const source = new EventSource(url);
-      source.onopen = () => this.isConnected.set(true);
+      let hasOpened = false;
+      source.onopen = () => {
+        hasOpened = true;
+        this.isConnected.set(true);
+      };
       source.onerror = () => {
         this.isConnected.set(false);
         // After a short drop, the browser reconnects and continues from the last edit it received.
-        // After a server error, it gives up.
-        if (source.readyState === EventSource.CLOSED) subscriber.error(new Error('Feed closed'));
+        // After a server error, it gives up. Without a first connection there is nothing to continue
+        // from, so we start over, and load the recent edits as well.
+        if (!hasOpened || source.readyState === EventSource.CLOSED) {
+          subscriber.error(new Error('Feed closed'));
+        }
       };
       source.onmessage = (event: MessageEvent<string>) =>
         subscriber.next(JSON.parse(event.data) as RecentChange);

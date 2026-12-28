@@ -25,6 +25,7 @@ describe('TrailList', () => {
     });
     highlight = TestBed.inject(HighlightService);
     fixture = TestBed.createComponent(TrailList);
+    fixture.componentRef.setInput('emptyText', 'No trails yet.');
     list = fixture.nativeElement as HTMLElement;
   });
 
@@ -47,11 +48,13 @@ describe('TrailList', () => {
     expect(line.querySelector('.detail')?.textContent).toBe('3 places in 5 minutes');
   });
 
-  it('says so while there are no trails yet', () => {
+  it('says why it is empty, without a heading that promises trails', () => {
+    const texts = () =>
+      [...list.querySelectorAll('h2, [role=status]')].map(({ textContent }) => textContent);
     show();
-    expect(list.textContent).toContain('Looking for the first trails…');
+    expect(texts()).toEqual(['Trails', 'No trails yet.']);
     show(trail('a'));
-    expect(list.textContent).not.toContain('Looking for');
+    expect(texts()).toEqual(['Right now, someone is editing articles about…']);
   });
 
   it('follows the order it is given', () => {

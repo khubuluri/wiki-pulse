@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Recover after opening offline](#recover-after-opening-offline) | 28 seconds to the first trails | 3 to 4 seconds |
 | [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 27 towns seen as 1 light | 9 lights |
 | [Keep the trails lighting up](#keep-the-trails-lighting-up) | None lit while the mouse sent signals | A new one every 5 seconds |
 | [Redraw the map only on changes](#redraw-the-map-only-on-changes) | 24% processor use | 10% |
@@ -13,6 +14,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Recover after opening offline
+*28 December 2026*
+
+- **Problem:** when the app was opened without a connection, it took a long time to notice that the connection was back.
+- **Cause:** a dropped live feed is left to the browser, which reconnects and continues where it was. That is right after a short drop. But a feed that never connected has nothing to continue from, and the app waited for it until its limit of 30 seconds of silence.
+- **Fix:** if the feed has never connected, the app starts over by itself: it loads the last 20 minutes again and then joins the feed. It does so as soon as the browser reports a connection.
+- **Result:** the connection was simulated as missing for the first 14 seconds. The first trails then appeared 28 seconds after it returned before the fix, and 4.3 and 2.8 seconds after it in two runs with the fix.
+- **What it does not solve:** if the browser believes it is online, for example on Wi-Fi without internet, nothing reports the return. The app then only tries again after a wait that grows up to a minute.
 
 ## Keep the lights of a trail apart
 *28 December 2026*

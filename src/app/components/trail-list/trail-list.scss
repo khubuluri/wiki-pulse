@@ -18,8 +18,10 @@ ul {
 
 p {
   margin: 0;
-  padding: 0 0.75rem;
+  padding: 0.5rem 0.75rem;
   color: var(--quiet);
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 button {
@@ -96,8 +98,8 @@ button {
   transition: opacity var(--fade);
 }
 
-// Only read out by screen readers. The caption on the map shows it for the lit trail.
-.detail {
+// For screen readers. The caption on the map shows the details of the lit trail.
+.only-read-out {
   position: absolute;
   overflow: hidden;
   width: 1px;

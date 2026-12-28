@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.7
+**Status:** Phase 3 (Design) · next task: 3.8
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -95,7 +95,7 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
   - Municipalities are called "towns and villages". Administrative areas without a better name are just "places".
   - Done: tests cover one of each kind of sentence, and every kind has a plural.
   - Check by eye: read 20 real sentences aloud, before anything is built around them. Compare two or three wordings.
-- [x] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, people are editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
+- [x] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, someone is editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
   - Check by eye: watch it for five minutes.
 - [x] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both. The highlighted trail's full sentence appears as a caption on the map.
   - [x] First: the map stopped switching between trails by itself, because any mouse signal paused it, even from a mouse that lay still. Now only clicks, taps, scrolling and keys do.
@@ -138,8 +138,8 @@ Branch: `phase-3-design`
   - [x] Trails take turns again 20 seconds after somebody used the map or looked at a trail, instead of 10.
   - [x] Trails and single edits fade out once, in about 2 seconds. This replaces ten small steps over the last 3 minutes: dimmed dots look as if they cannot be clicked, and an opened card will keep its dot longer.
   - Done: processor use is measured before and after, side by side. The page is busy 4.5% of the time instead of 2.7%, and the whole browser uses 34% of one processor core instead of 13%, because the map is drawn again for every step of the highlight's fade. The motion switch turns this off.
-- [ ] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
-  - Done: each one was seen in the running app, not only in tests.
+- [x] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
+  - Done: each one was seen in the running app, not only in tests. The map can be loaded again with a button, and does so by itself when the connection returns. Without a map, the list keeps working. The map shows in its own colours from the first moment.
 - [ ] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
   - Check by eye: on a real phone, held both ways.
 

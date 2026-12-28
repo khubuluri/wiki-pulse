@@ -6,6 +6,7 @@ import { EditFeedService } from './services/edit-feed-service';
 import { HighlightService } from './services/highlight-service';
 import { MotionService } from './services/motion-service';
 import { PlaybackService } from './services/playback-service';
+import { RecentEditsService } from './services/recent-edits-service';
 import { TrailService } from './services/trail-service';
 import { EditMap } from './components/edit-map/edit-map';
 import { TrailList } from './components/trail-list/trail-list';
@@ -25,6 +26,7 @@ export class App {
   protected readonly trails = inject(TrailService);
   protected readonly described = inject(DescribedTrailsService);
   private readonly highlight = inject(HighlightService);
+  private readonly recent = inject(RecentEditsService);
 
   protected readonly languageCount = Object.keys(LANGUAGES).length;
 
@@ -32,6 +34,23 @@ export class App {
   protected readonly turns = computed(() =>
     this.playback.isLive() ? this.described.trails().map(({ editor }) => editor) : [],
   );
+  /** What the list says while it has no trails. */
+  protected readonly emptyText = computed(() => {
+    if (!this.playback.isLive()) return 'Looking for the first trails…';
+    if (!this.connected()) {
+      return 'There is no connection to Wikipedia right now. The app keeps trying, and trails appear here once it is back.';
+    }
+    // Without the last 20 minutes, trails have to form from new edits. The loaded edits themselves
+    // say nothing about that, because old ones are forgotten.
+    if (this.recent.articleKeys().size === 0) {
+      return 'Looking for the first trails… This can take a few minutes.';
+    }
+    // Wikidata is still being asked about the places.
+    if (this.trails.places().length === 0 || this.trails.trails().length > 0) {
+      return 'Looking for the first trails…';
+    }
+    return 'Nobody is working through several places right now. New trails appear here by themselves.';
+  });
   /** The lit trail in words. */
   protected readonly caption = computed(() => {
     const editor = this.highlight.trail()?.editor;

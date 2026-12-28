@@ -26,6 +26,52 @@ body {
   background: var(--back);
 }
 
+// Says in the middle of the map why there is none. The map underneath can still be used.
+.notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  color: var(--text);
+  font: 400 1.2rem/1.35 var(--title-font);
+  text-align: center;
+  pointer-events: none;
+
+  p {
+    max-width: 24rem;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  button {
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--quiet);
+    border-radius: 2rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &:hover {
+      background: color-mix(in srgb, var(--quiet) 20%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+  }
+
+  // Beside the list, which lies on top of the map.
+  @media (width >= 48rem) {
+    right: 26rem;
+  }
+}
+
 // The credits are required, but should not be the brightest thing on the page.
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--back) 80%, transparent);

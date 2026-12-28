@@ -15,6 +15,7 @@ import { HighlightService } from '../../services/highlight-service';
 })
 export class TrailList {
   readonly trails = input.required<readonly DescribedTrail[]>();
+  readonly emptyText = input.required<string>();
 
   protected readonly highlight = inject(HighlightService);
   protected readonly hasPointer = signal(false);

@@ -80,6 +80,18 @@ describe('EditFeedService', () => {
     expect(feed.connected()).toBe(true);
   });
 
+  it('loads the recent edits again if it never got a connection', () => {
+    start();
+    source.readyState = 0;
+    source.onerror?.();
+    expect(source.closed).toBe(true);
+    vi.advanceTimersByTime(5_000);
+    expect(loads).toBe(2);
+
+    start(new Date('2026-12-23T12:00:00Z'));
+    expect(since()).toBe('2026-12-23T11:59:50.000Z');
+  });
+
   it('passes on only the edits it keeps', () => {
     start();
     source.sendEdit('First');
@@ -108,6 +120,7 @@ describe('EditFeedService', () => {
 
     beforeEach(() => {
       start(LOADED_AT);
+      source.onopen?.();
       source.sendEdit('Before');
     });
 

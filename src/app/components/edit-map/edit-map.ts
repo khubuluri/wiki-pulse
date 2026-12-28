@@ -33,6 +33,8 @@ import { toBounds, toDots, toLight } from './map-features';
 import { applyStyle } from './map-style';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+/** Where that style gets land, water, roads and names from. */
+const MAP_SOURCE = 'openmaptiles';
 const DOTS = 'dots';
 /** Two of them, so that one trail can fade out while the next one fades in. */
 const LIGHTS = ['light-1', 'light-2'] as const;
@@ -80,8 +82,12 @@ export class EditMap {
   readonly turns = input<readonly string[]>([]);
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
+  private created: MapLibreMap | undefined;
   /** Set once the map is ready for data. */
   private readonly map = signal<MapLibreMap | undefined>(undefined);
+
+  /** Why there is no map, if so. */
+  protected readonly problem = signal<'unsupported' | 'not loaded' | undefined>(undefined);
 
   private readonly highlight = inject(HighlightService);
   private readonly motion = inject(MotionService);
@@ -108,22 +114,26 @@ export class EditMap {
     const destroyRef = inject(DestroyRef);
 
     afterNextRender(() => {
-      const map = new MapLibreMap({
-        container: this.container().nativeElement,
-        style: DARK_STYLE_URL,
-        // The app has its own switch for this.
-        reduceMotion: false,
-      });
+      const map = this.createMap();
+      this.created = map;
+      this.highlightWhenIdle(map, destroyRef);
+      if (!map) return;
       destroyRef.onDestroy(() => map.remove());
       map.jumpTo(worldView(map));
+      this.followPointer(map);
 
-      map.on('load', () => {
+      // Before the first picture, so that the map never shows in its original colours.
+      map.on('style.load', () => {
         applyStyle(map);
         addLayers(map);
-        this.followPointer(map);
-        this.highlightWhenIdle(map, destroyRef);
         this.map.set(map);
       });
+      this.watchLoading(map);
+      fromEvent(window, 'online')
+        .pipe(takeUntilDestroyed(destroyRef))
+        .subscribe(() => {
+          if (this.problem()) this.loadAgain();
+        });
     });
 
     effect(() => {
@@ -198,6 +208,43 @@ export class EditMap {
     if (trail) void map.getSource<GeoJSONSource>(this.lit.light)?.setData(toLight(trail));
   }
 
+  private createMap(): MapLibreMap | undefined {
+    try {
+      return new MapLibreMap({
+        container: this.container().nativeElement,
+        style: DARK_STYLE_URL,
+        // The app has its own switch for this.
+        reduceMotion: false,
+      });
+    } catch (error) {
+      console.error(error);
+      this.problem.set('unsupported');
+      return undefined;
+    }
+  }
+
+  /** Without a single tile there is no map. After that, a missing one is only a small gap. */
+  private watchLoading(map: MapLibreMap): void {
+    let hasTiles = false;
+    map.on('sourcedata', ({ sourceId, tile }) => {
+      if (sourceId !== MAP_SOURCE || !tile || hasTiles) return;
+      hasTiles = true;
+      this.problem.set(undefined);
+    });
+    map.on('error', ({ error }) => {
+      console.error(error);
+      if (!hasTiles) this.problem.set('not loaded');
+    });
+  }
+
+  protected loadAgain(): void {
+    this.problem.set(undefined);
+    this.map.set(undefined);
+    this.dots = undefined;
+    this.lit = { light: LIGHTS[0] };
+    this.created?.setStyle(DARK_STYLE_URL, { diff: false });
+  }
+
   private followPointer(map: MapLibreMap): void {
     map.on('mousemove', (event) => {
       const editor = this.editorAt(map, event);
@@ -220,7 +267,8 @@ export class EditMap {
     }
   }
 
-  private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {
+  /** Also without a map: the list and the sentence still show what is lit. */
+  private highlightWhenIdle(map: MapLibreMap | undefined, destroyRef: DestroyRef): void {
     const element = this.container().nativeElement;
     // Not mouse movement: browsers can report it for a mouse that lies still, and pointing at a
     // trail comes before the automatic highlight anyway.
@@ -240,9 +288,9 @@ export class EditMap {
       .subscribe(() => this.highlight.automatic.set(this.nextToHighlight(map)));
   }
 
-  private nextToHighlight(map: MapLibreMap): string | undefined {
-    const candidates = this.turns().filter((editor) =>
-      isOnScreen(this.highlight.find(editor), map),
+  private nextToHighlight(map: MapLibreMap | undefined): string | undefined {
+    const candidates = this.turns().filter(
+      (editor) => !map || isOnScreen(this.highlight.find(editor), map),
     );
     const current = candidates.findIndex((editor) => editor === this.lastAutomatic);
     this.lastAutomatic = candidates[(current + 1) % candidates.length];
@@ -250,6 +298,7 @@ export class EditMap {
   }
 
   private editorAt(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): string | undefined {
+    if (!this.map()) return undefined;
     const [dot] = map.queryRenderedFeatures(
       [
         [x - REACH, y - REACH],
