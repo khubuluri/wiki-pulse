@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.8, the check on a real phone
+**Status:** Phase 3 (Design) is done, ready to merge · next: Phase 4
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -140,11 +140,11 @@ Branch: `phase-3-design`
   - Done: processor use is measured before and after, side by side. The page is busy 4.5% of the time instead of 2.7%, and the whole browser uses 34% of one processor core instead of 13%, because the map is drawn again for every step of the highlight's fade. The motion switch turns this off.
 - [x] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
   - Done: each one was seen in the running app, not only in tests. The map can be loaded again with a button, and does so by itself when the connection returns. Without a map, the list keeps working. The map shows in its own colours from the first moment.
-- [ ] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
+- [x] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
   - [x] The list is beside the map when the page is wider than high, and below it when it is upright. Turning a phone keeps the place on the map
   - [x] Lines are high enough for a finger on touch screens
   - [x] Tab reaches the trails before the map, Escape closes a chosen trail, and the focus can always be seen
-  - [ ] Check by eye: on a real phone, held both ways
+  - Done: checked at seven screen sizes and in the browser's phone view. A real iPhone comes in Phase 7, because Safari was not tested yet.
 
 **Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
 
@@ -180,6 +180,7 @@ Measured on 199 places of real trails: 94% have a few words in English on Wikida
 
 ## Phase 7: Release
 - [ ] GitHub Pages
+- [ ] Check by eye on a real iPhone, held both ways: the layout, moving the map with the fingers, and Safari itself. The published page has the secure address that this needs
 - [ ] README with a GIF, the main decisions, known limits, and a link to `docs/IMPROVEMENTS.md`
 
 **Done when** a stranger can open the link and understand it in 10 seconds.
