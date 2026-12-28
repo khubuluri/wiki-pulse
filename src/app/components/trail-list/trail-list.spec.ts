@@ -18,10 +18,11 @@ describe('TrailList', () => {
   let list: HTMLElement;
   let highlight: HighlightService;
   const lit = signal<readonly { editor: string }[]>([]);
+  const leaving = signal<ReadonlyMap<string, number>>(new Map());
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: TrailService, useValue: { trails: lit } }],
+      providers: [{ provide: TrailService, useValue: { trails: lit, leaving } }],
     });
     highlight = TestBed.inject(HighlightService);
     fixture = TestBed.createComponent(TrailList);
@@ -45,6 +46,16 @@ describe('TrailList', () => {
     expect(line.style.getPropertyValue('--color')).toBe('#ff0000');
     expect(subjects()).toEqual(['Railway stations in Japan']);
     expect(line.querySelector('.detail')?.textContent).toBe('3 places in 5 minutes');
+  });
+
+  it('dims a trail that leaves soon', () => {
+    leaving.set(new Map([['b', 0.4]]));
+    show(trail('a'), trail('b'));
+    const left = [...list.querySelectorAll('button')].map((line) =>
+      line.style.getPropertyValue('--left'),
+    );
+    expect(left).toEqual(['1', '0.4']);
+    leaving.set(new Map());
   });
 
   it('says so while there are no trails yet', () => {

@@ -125,7 +125,7 @@ export class EditMap {
     effect(() => {
       const map = this.map();
       const highlighted = this.highlight.trail();
-      const dots = toDots(this.places(), this.trails(), highlighted);
+      const dots = toDots(this.places(), this.trails(), highlighted, this.trailService.leaving());
       void map?.getSource<GeoJSONSource>(DOTS)?.setData(dots);
       if (map) untracked(() => this.light(map, highlighted));
     });
@@ -369,10 +369,15 @@ function addLayers(map: MapLibreMap): void {
       'circle-color': ['case', ['has', 'color'], ['get', 'color'], SINGLE_EDIT_COLOR],
       'circle-radius': bySpace(0.3, 2, 6, ['case', ['has', 'color'], 4, 2]),
       'circle-opacity': [
-        'case',
-        ['get', 'dimmed'],
-        ['case', ['has', 'color'], 0.35, 0.25],
-        ['case', ['has', 'color'], 1, 0.45],
+        '*',
+        [
+          'case',
+          ['get', 'dimmed'],
+          ['case', ['has', 'color'], 0.35, 0.25],
+          ['case', ['has', 'color'], 1, 0.45],
+        ],
+        // A trail that leaves soon is still a little visible at the end.
+        ['interpolate', ['linear'], ['get', 'left'], 0, 0.2, 1, 1],
       ],
     },
   });

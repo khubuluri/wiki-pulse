@@ -86,6 +86,7 @@ describe('EditMap', () => {
   const lit = signal<readonly Trail[]>([]);
   let playback: ReturnType<typeof fakePlayback>;
   let isNew: (place: Place) => boolean;
+  const leaving = signal<ReadonlyMap<string, number>>(new Map());
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -94,12 +95,13 @@ describe('EditMap', () => {
     mapLibre.markers.length = 0;
     playback = fakePlayback();
     isNew = () => true;
+    leaving.set(new Map());
     TestBed.configureTestingModule({
       providers: [
         playback.provider,
         {
           provide: TrailService,
-          useValue: { trails: lit, isNew: (place: Place) => isNew(place) },
+          useValue: { trails: lit, leaving, isNew: (place: Place) => isNew(place) },
         },
       ],
     });
@@ -199,6 +201,25 @@ describe('EditMap', () => {
       expect(calculate('light-1-glow', 'circle-radius', 0, 0)).toBeCloseTo(18);
       expect(calculate('light-2-cores', 'circle-radius', 0, 0)).toBeCloseTo(2.4);
     });
+  });
+
+  it('dims the dots of a trail that leaves soon', async () => {
+    await setTrails({ editor: 'A', stops: [{ place: tbilisi, time: new Date() }] });
+    await finishLoading();
+    const opacity = () => {
+      const [{ paint }] = mapLibre.map.addLayer.mock.calls.find(([{ id }]) => id === 'dots')!;
+      const spec = { type: 'number' } as StylePropertySpecification;
+      const { result, value } = createExpression(paint['circle-opacity'], 'number', spec);
+      if (result === 'error') throw new Error(value.map(({ message }) => message).join());
+      return value.evaluate({ zoom: 5 }, { type: 'Point', ...drawn('dots')[0] } as never);
+    };
+    expect(opacity()).toBeCloseTo(1);
+    leaving.set(new Map([['A', 0.5]]));
+    await fixture.whenStable();
+    expect(opacity()).toBeCloseTo(0.6);
+    leaving.set(new Map([['A', 0]]));
+    await fixture.whenStable();
+    expect(opacity()).toBeCloseTo(0.2);
   });
 
   describe('fading', () => {

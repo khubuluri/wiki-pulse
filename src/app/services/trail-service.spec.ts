@@ -317,6 +317,36 @@ describe('TrailService', () => {
       expect(service.now()).toEqual(new Date(START + 20 * 60_000));
     });
 
+    it('says how much is left of a trail in its last 3 minutes', () => {
+      const leftAt = (at: number) => {
+        load(...trail, { at, id: 'Kyoto', editor: 'B' });
+        return [...service.leaving().values()];
+      };
+      expect(leftAt(32)).toEqual([]);
+      expect(leftAt(32.2)).toEqual([]);
+      expect(leftAt(33.55)).toEqual([0.5]);
+      expect(leftAt(34.9)).toEqual([0.1]);
+      expect(leftAt(35.1)).toEqual([]);
+      expect(service.trails()).toEqual([]);
+    });
+
+    it('is bright again when the trail gets a new place', () => {
+      load(...trail, { at: 34, id: 'Kyoto', editor: 'B' });
+      expect(service.leaving().size).toBe(1);
+      load(...trail, { at: 34, id: 'Kyoto', editor: 'B' }, { at: 34, id: 'Lagos' });
+      expect(service.leaving().size).toBe(0);
+    });
+
+    it('tells the map only when a trail gets dimmer, not for every edit', () => {
+      const leavingAt = (at: number) => {
+        load(...trail, { at, id: 'Kyoto', editor: 'B' });
+        return service.leaving();
+      };
+      const before = leavingAt(33.35);
+      expect(leavingAt(33.45)).toBe(before);
+      expect(leavingAt(33.55)).not.toBe(before);
+    });
+
     it('counts a place as new for a minute after its last edit', () => {
       load({ at: 0, id: 'Porto' }, { at: 0.5, id: 'Faro' }, { at: 1.5, id: 'Kyoto' });
       const newOnes = () => service.places().filter((place) => service.isNew(place));

@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { DescribedTrail } from '../../models/described-trail';
 import { HighlightService } from '../../services/highlight-service';
+import { TrailService } from '../../services/trail-service';
 
 /** What people are working on right now, one line per trail. */
 @Component({
@@ -17,6 +18,7 @@ export class TrailList {
   readonly trails = input.required<readonly DescribedTrail[]>();
 
   protected readonly highlight = inject(HighlightService);
+  protected readonly leaving = inject(TrailService).leaving;
   protected readonly hasPointer = signal(false);
   /** Only counts the keyboard. */
   protected readonly hasFocus = signal(false);

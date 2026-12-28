@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.6
+**Status:** Phase 3 (Design) · next task: 3.7
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -132,12 +132,12 @@ Branch: `phase-3-design`
   - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
 - [x] **3.5 The animation switch.** On by default, and the browser remembers the visitor's choice. It comes before new motion, so that every animation obeys it from the start.
   - Done: tests cover the default, the remembered choice, blocked storage, and flying to a trail and back.
-- [ ] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
+- [x] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
   - [x] The highlight fades: one trail goes out while the next one lights up, on the map, in the list and in the sentence.
   - [x] New places light up once, large in a trail and as a small spark for a single edit. Only places edited within the last minute count as new.
   - [x] Trails take turns again 20 seconds after somebody used the map or looked at a trail, instead of 10.
-  - [ ] A trail dims gradually before it leaves.
-  - Done: processor use is measured before and after, side by side.
+  - [x] A trail dims in its last 3 minutes, on the map and in the list, in ten steps. Its text stays readable, and a lit trail always shines fully.
+  - Done: processor use is measured before and after, side by side. The page is busy 5.0% of the time instead of 3.0%, and the whole browser uses 34% of one processor core instead of 15%, because the map is drawn again for every step of a fade. The motion switch turns this off.
 - [ ] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
   - Done: each one was seen in the running app, not only in tests.
 - [ ] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
