@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { StylePropertySpecification, createExpression } from '@maplibre/maplibre-gl-style-spec';
 import { Map as MapLibreMap } from 'maplibre-gl';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
@@ -46,6 +47,9 @@ const tbilisi: Place = {
   longitude: 44.8,
   latitude: 41.7,
 };
+
+/** Every curve between two places has 32 parts. */
+const isPlace = (_: unknown, index: number) => index % 32 === 0;
 
 describe('EditMap', () => {
   let fixture: ComponentFixture<EditMap>;
@@ -103,6 +107,39 @@ describe('EditMap', () => {
     expect(drawn('dots')).toHaveLength(2);
   });
 
+  describe('the size of the lights', () => {
+    /** What the map calculates for a lit trail with this space and length, both in pixels. */
+    const calculate = (layer: string, property: string, gap: number, span: number, zoom = 5) => {
+      const [added] = mapLibre.map.addLayer.mock.calls.find(([{ id }]) => id === layer)!;
+      const spec = { type: 'number' } as StylePropertySpecification;
+      const { result, value } = createExpression(added.paint[property], 'number', spec);
+      if (result === 'error') throw new Error(value.map(({ message }) => message).join());
+      const world = 512 * 2 ** zoom;
+      const properties = { gap: gap / world, span: span / world, highlighted: true, color: '#fff' };
+      return value.evaluate({ zoom }, { type: 'Point', properties } as never);
+    };
+    beforeEach(() => finishLoading());
+
+    it('shrinks with the space between places, within limits', () => {
+      expect(calculate('glow', 'circle-radius', 100, 500)).toBeCloseTo(18);
+      expect(calculate('glow', 'circle-radius', 16, 500)).toBeCloseTo(12);
+      expect(calculate('glow', 'circle-radius', 1, 500)).toBeCloseTo(7);
+      expect(calculate('line', 'line-opacity', 100, 500)).toBeCloseTo(0.8);
+      expect(calculate('line', 'line-opacity', 1, 500)).toBeCloseTo(0.5);
+    });
+
+    it('is the same for the same space on the screen, however far out the map is', () => {
+      for (const zoom of [1, 8, 14]) {
+        expect(calculate('dots', 'circle-radius', 10, 500, zoom)).toBeCloseTo(3);
+      }
+    });
+
+    it('shows a tiny trail as one full light', () => {
+      expect(calculate('glow', 'circle-radius', 0, 0)).toBeCloseTo(18);
+      expect(calculate('cores', 'circle-radius', 0, 0)).toBeCloseTo(2.4);
+    });
+  });
+
   describe('the view of the world', () => {
     const viewOn = (windowWidth: number, clientWidth: number) => {
       vi.stubGlobal('innerWidth', windowWidth);
@@ -141,7 +178,9 @@ describe('EditMap', () => {
       stops: places.map((place) => ({ place, time: new Date() })),
     });
     const line = () =>
-      drawn('line')[0]?.geometry.coordinates.map(([longitude]: number[]) => longitude);
+      drawn('line')[0]
+        ?.geometry.coordinates.filter(isPlace)
+        .map(([longitude]: number[]) => longitude);
 
     beforeEach(async () => {
       await setTrails(trail('A', porto, lisbon), trail('B', faro, sagres));
@@ -228,7 +267,7 @@ describe('EditMap', () => {
         padding: { top: 30, bottom: 90, left: 60, right: 60 },
       });
       expect(await paddingOn(1000, 1000)).toMatchObject({
-        padding: { top: 80, bottom: 180, left: 80, right: 80 },
+        padding: { top: 110, bottom: 180, left: 80, right: 80 },
       });
     });
 
@@ -269,7 +308,9 @@ describe('EditMap', () => {
       await fixture.whenStable();
     };
     const line = () =>
-      drawn('line')[0]?.geometry.coordinates.map(([longitude]: number[]) => longitude);
+      drawn('line')[0]
+        ?.geometry.coordinates.filter(isPlace)
+        .map(([longitude]: number[]) => longitude);
     const start = async (trails: Trail[], turns = trails.map(({ editor }) => editor)) => {
       await setTrails(...trails);
       fixture.componentRef.setInput('turns', turns);

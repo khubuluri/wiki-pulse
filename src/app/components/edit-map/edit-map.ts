@@ -19,6 +19,7 @@ import {
   getVersion,
   setWorkerUrl,
 } from 'maplibre-gl';
+import type { ExpressionSpecification } from 'maplibre-gl';
 import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
@@ -39,6 +40,11 @@ const WORLD = { west: -132, east: 156, latitude: 27 };
 /** The same as in app.scss, in pixels. */
 const WIDE_SCREEN = 768;
 const LIST_WIDTH = 370;
+/** The width of the whole world at zoom 0. It doubles with each step. */
+const WORLD_PIXELS = 512;
+const MAX_ZOOM = 22;
+/** Trails smaller than this on the screen look like a single light. */
+const ONE_LIGHT_PIXELS = 30;
 /** How long the map takes to fly to a trail and back. */
 const FLIGHT_MS = 3_000;
 /** Street level. Without a limit, places close together would fill the screen with one building. */
@@ -190,8 +196,7 @@ function freeWidth(map: MapLibreMap): number {
 function worldView(map: MapLibreMap) {
   const width = freeWidth(map);
   const { west, east, latitude } = WORLD;
-  // At zoom 0 the whole world is 512 pixels wide, and each step doubles that.
-  const zoom = Math.max(1, Math.log2((width * 360) / (east - west) / 512));
+  const zoom = Math.max(1, Math.log2((width * 360) / (east - west) / WORLD_PIXELS));
   return {
     center: [(west + east) / 2, latitude] as [number, number],
     zoom,
@@ -202,7 +207,7 @@ function worldView(map: MapLibreMap) {
 /** Keeps the dots of a trail clear of the edges, and of the caption at the bottom. */
 function paddingFor(map: MapLibreMap): PaddingOptions {
   const { clientWidth, clientHeight } = map.getContainer();
-  const top = Math.min(80, clientHeight * 0.15);
+  const top = Math.min(110, clientHeight * 0.15);
   const side = Math.min(80, clientWidth * 0.15);
   return { top, bottom: Math.min(180, clientHeight * 0.45), left: side, right: side };
 }
@@ -216,6 +221,26 @@ function isOnScreen(trail: Trail | undefined, map: MapLibreMap): boolean {
   });
 }
 
+/**
+ * Grows with the space between the places of the highlighted trail on the screen, so that places
+ * close together stay separate lights. A trail too small for that shines as one full light.
+ * Everything outside the trail gets the last value.
+ */
+function bySpace(
+  perPixel: number,
+  min: number,
+  max: number,
+  otherwise: ExpressionSpecification | number = max,
+): ExpressionSpecification {
+  const stops = Array.from({ length: MAX_ZOOM + 1 }, (_, zoom) => {
+    const pixels = WORLD_PIXELS * 2 ** zoom;
+    const separate = ['min', max, ['*', ['get', 'gap'], pixels * perPixel]];
+    const together = ['*', max, ['-', 1, ['*', ['get', 'span'], pixels / ONE_LIGHT_PIXELS]]];
+    return [zoom, ['case', ['has', 'gap'], ['max', min, separate, together], otherwise]];
+  });
+  return ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as ExpressionSpecification;
+}
+
 function addLayers(map: MapLibreMap): void {
   map.addSource(LINE, { type: 'geojson', data: toLine() });
   map.addSource(DOTS, { type: 'geojson', data: toDots([], []) });
@@ -225,7 +250,11 @@ function addLayers(map: MapLibreMap): void {
     type: 'line',
     source: LINE,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': 1.4, 'line-opacity': 0.9 },
+    paint: {
+      'line-color': ['get', 'color'],
+      'line-width': bySpace(0.05, 0.6, 1.4),
+      'line-opacity': bySpace(0.03, 0.5, 0.8),
+    },
   });
   map.addLayer({
     id: GLOW,
@@ -233,9 +262,9 @@ function addLayers(map: MapLibreMap): void {
     source: DOTS,
     filter: ['get', 'highlighted'],
     paint: {
-      'circle-radius': 18,
+      'circle-radius': bySpace(0.75, 7, 18),
       'circle-color': ['get', 'color'],
-      'circle-opacity': 0.7,
+      'circle-opacity': bySpace(0.03, 0.3, 0.7),
       // Fades from the centre to the edge, which makes a soft glow.
       'circle-blur': 1,
     },
@@ -248,7 +277,7 @@ function addLayers(map: MapLibreMap): void {
     layout: { 'circle-sort-key': ['case', ['get', 'highlighted'], 2, ['has', 'color'], 1, 0] },
     paint: {
       'circle-color': ['case', ['has', 'color'], ['get', 'color'], SINGLE_EDIT_COLOR],
-      'circle-radius': ['case', ['get', 'highlighted'], 6, ['has', 'color'], 4, 2],
+      'circle-radius': bySpace(0.3, 2, 6, ['case', ['has', 'color'], 4, 2]),
       'circle-opacity': [
         'case',
         ['get', 'dimmed'],
@@ -263,6 +292,6 @@ function addLayers(map: MapLibreMap): void {
     type: 'circle',
     source: DOTS,
     filter: ['get', 'highlighted'],
-    paint: { 'circle-radius': 2.4, 'circle-color': '#fffaf0' },
+    paint: { 'circle-radius': bySpace(0.12, 0.9, 2.4), 'circle-color': '#fffaf0' },
   });
 }

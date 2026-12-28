@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 30 of 66 places told apart | 39 |
 | [Keep the trails lighting up](#keep-the-trails-lighting-up) | None lit while the mouse sent signals | A new one every 5 seconds |
 | [Redraw the map only on changes](#redraw-the-map-only-on-changes) | 24% processor use | 10% |
 | [Forget old edits](#forget-old-edits) | 6,480 edits in memory | 2,800 |
@@ -12,6 +13,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Keep the lights of a trail apart
+*28 December 2026*
+
+- **Problem:** the places of a lit trail glow. When many are close together, the glows melted into one blob, such as 27 towns in the north of France.
+- **Cause:** every light had the same size on the screen, however little space there was between them.
+- **Fix:** the map knows the typical space between the places of a trail, and makes lights and lines smaller when there is less of it on the screen.
+- **What did not work:** a size for each place on its own looked random, because two neighbouring towns shrank while the rest stayed large. And trails too small to see any detail nearly vanished when they lit up, so those now shine as one full light.
+- **Result:** the same nine live trails were drawn both ways on the same map, and the separate lights counted. Two zoom steps out from where a trail opens, 39 of 66 places can be told apart instead of 30, and four steps out 22 instead of 16. Where a trail opens, little changed (54 instead of 53), because there was enough space already.
 
 ## Keep the trails lighting up
 *26 December 2026*
