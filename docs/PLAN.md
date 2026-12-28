@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) is done, ready to merge · next: Phase 4
+**Status:** Phase 4 (Follow a trail) · next task: load the text and the picture of one place
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -151,10 +151,24 @@ Branch: `phase-3-design`
 ## Phase 4: Follow a trail
 Click any dot, and a card shows a picture, the title and a short summary of the place that was edited. In a trail, next and back move the camera from place to place.
 
-Measured on 199 places of real trails: 94% have a few words in English on Wikidata, 77% have an English article with an introduction, 66% have a picture there, and 6% have no English text at all. So the card has to look good without a picture and without a text.
+Branch: `phase-4-cards`
 
-- [ ] Load the short description, two sentences and a picture for the places of a chosen trail, through the shared request limit
-- [ ] Measure how many single edits have a description, a summary and a picture. The numbers above only cover trails
+- [x] Measure how many single edits have a description, a summary and a picture. All dots on the map at one moment, 162 places in trails and 118 single edits:
+
+  | | Trails | Single edits |
+  |---|---|---|
+  | A few words in English on Wikidata | 98% | 94% |
+  | An English article with an introduction | 85% | 85% |
+  | No English text at all | 2% | 6% |
+  | A photo, in the English or the edited article | 94% | 77% |
+  | Only a map, a flag or a coat of arms | 3% | about 14% |
+
+  - Photos and drawings were told apart by their file names, so those two lines are estimates. An earlier sample of 199 trail places had fewer pictures: 66%, in English articles only.
+  - The text comes from the English article. Without one, the card shows the introduction of the edited article in its own language, with a note that there is no English article. All 280 places had one of the two. The few English words from Wikidata stand above it.
+  - The picture comes from the English article, then from the edited one, without maps, flags and coats of arms. Its credit is a link with the licence to the photo's own page, where the author is named, so that the app shows no usernames. The card also has to look good without a picture.
+  - Wikipedia refused some of the requests of this measurement and asked to wait 5 to 42 seconds. So a card loads when it is opened, and not for every dot in advance.
+- [ ] Load the short description, two sentences and a picture for one place, through the shared request limit
+- [ ] Choose the card's look: five designs in the running app, with real places and a temporary switch between them, after looking at how others do it. They follow the look of the map: calm, old lettering, thin gold lines, and nothing around it. Each is also tried without a picture, with a text in another language, and on a phone
 - [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
 - [ ] Single edits can be reached by keyboard too. Trails already are, through the list, but single edits are only on the map
