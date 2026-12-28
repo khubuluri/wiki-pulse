@@ -1,5 +1,6 @@
 import { LanguageCode } from '../models/language';
 import { Picture } from '../models/place-details';
+import { withoutPronunciations } from './pronunciations';
 import { ApiResponse } from './wikipedia-api';
 
 /** Enough for about two sentences. The sentence that reaches the first number is the last one. */
@@ -16,6 +17,9 @@ const DRAWINGS = new Set(
   `map karte carte mapa mappa harita карта locator location flag flagge drapeau bandera bandiera
   coat arms blason wappen escudo stemma arması herb герб logo`.split(/\s+/),
 );
+
+/** Notes for editors, such as "for other monasteries, see…", instead of a description. */
+const NO_DESCRIPTION = /^for .*\bsee\b|^wikimedia |referred to by the same/i;
 
 /** What Wikipedia calls a page, if that is not the title we asked for. */
 interface Renamed {
@@ -112,7 +116,7 @@ export function toSummary(
   return {
     title,
     text: firstSentences(extract ?? '', language) || null,
-    description: description ?? null,
+    description: toWords(description),
     picture: hasPhoto
       ? { url: thumbnail.source, width: thumbnail.width, height: thumbnail.height }
       : null,
@@ -189,7 +193,11 @@ export function descriptionQuery(placeIds: readonly string[]): Record<string, st
 }
 
 export function toDescription(response: DescriptionResponse, placeId: string): string | null {
-  return response.entities?.[placeId]?.descriptions?.en?.value ?? null;
+  return toWords(response.entities?.[placeId]?.descriptions?.en?.value);
+}
+
+function toWords(description: string | undefined): string | null {
+  return description && !NO_DESCRIPTION.test(description) ? description : null;
 }
 
 function isDrawing(file: string): boolean {
@@ -200,21 +208,23 @@ function isDrawing(file: string): boolean {
     .some((word) => DRAWINGS.has(word));
 }
 
+/** The browser takes some abbreviations in brackets for the end of a sentence. */
+function isInBracket(text: string): boolean {
+  const count = (bracket: RegExp) => text.match(bracket)?.length ?? 0;
+  return count(/[(（]/g) > count(/[)）]/g);
+}
+
 /** The browser knows how sentences end in each language. */
 function firstSentences(extract: string, language: LanguageCode): string {
-  // Hard to read, and Wikipedia often leaves them out itself, but not the brackets around them.
-  const clean = extract
-    .replace(/\s+/g, ' ')
-    .replace(/\s?\([^()]*\bpronunciation\b[^()]*\)/g, '')
-    .replace(/\s?[(（][\s,;:、]*[)）]/g, '')
-    .trim();
+  const clean = withoutPronunciations(extract.replace(/\s+/g, ' '), language).trim();
   let text = '';
   for (const { segment } of new Intl.Segmenter(language, { granularity: 'sentence' }).segment(
     clean,
   )) {
-    if (text && text.length + segment.length > MAX_TEXT) break;
+    if (text && !isInBracket(text) && text.length + segment.length > MAX_TEXT) break;
     text += segment;
-    if (text.length >= ENOUGH_TEXT && !SHORT_LAST_WORD.test(text)) break;
+    const isEnough = text.length >= ENOUGH_TEXT && !SHORT_LAST_WORD.test(text);
+    if (isEnough && !isInBracket(text)) break;
   }
   if (text.length <= MAX_TEXT) return text.trim();
   // Japanese and Chinese have no spaces between words.

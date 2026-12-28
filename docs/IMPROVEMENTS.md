@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Take out only the pronunciation](#take-out-only-the-pronunciation) | 63 of 753 texts faulty | 0 found |
 | [Load the next places ahead](#load-the-next-places-ahead) | Up to 0.9 seconds for each text, or more than 8 | At once |
 | [Ask Wikidata a faster question](#ask-wikidata-a-faster-question) | 4.2 seconds to the first sentence | 2.7 seconds |
 | [Recover after opening offline](#recover-after-opening-offline) | 28 seconds to the first trails | 3 to 4 seconds |
@@ -16,6 +17,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Take out only the pronunciation
+*29 December 2026*
+
+- **Problem:** some texts began like "Durham ( DURR-əm, locally ) is…" or "Nueva York (en inglés: ), …".
+- **Cause:** the app only looked for the word "pronunciation" in a bracket, and then deleted the whole bracket. Most brackets don't have that word, and Wikipedia often takes out the sounds but leaves the words around them. Useful names, such as "German: Kuttenberg", were lost too.
+- **Fix:** the bracket is split into its parts, and only those about the pronunciation go, in all languages of the app. A sentence also counts as finished only once its brackets are closed.
+- **Result:** in 753 introductions of articles edited that day, 63 were faulty before, and the same check now finds none. In 23 texts, a bracket with a useful name came back.
+- **What it does not solve:** mistakes in the article itself, such as a bracket that is never closed.
 
 ## Load the next places ahead
 *29 December 2026*

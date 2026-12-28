@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: two faults in the texts
+**Status:** Phase 4 (Follow a trail) · next task: dots that are easy to choose
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -175,7 +175,8 @@ Branch: `phase-4-cards`
   - [x] Where it goes: at the left edge of the map, only as high as its text, and joined to its dot by a thin line. Six rough sketches were compared, and the last two also with real data. Beside the dot, the note covered the middle of the map and changed sides while following a trail. A strip was too plain, a full column too empty, and text on top of a photo cannot be read when the photo is bright.
   - [x] How it looks: like an entry in the index of an atlas, with a double gold line, the position and a large first letter. The photo stands below the words and fades into the dark, so the words stay still while it loads, and there is no gap without one. Also tried: an engraving, a framed plate, a museum label, and a large photo on top.
   - Back and Next stand at the top, so that they stay in place however long the text is.
-- [ ] Two faults in the texts: a note such as "for other monasteries, see…" is not a description, and some pronunciations in brackets are still there
+- [x] Two faults in the texts: a note such as "for other monasteries, see…" is not a description, and some pronunciations in brackets are still there
+  - In 753 real introductions, 63 had a pronunciation or what was left of one, and now none. Names in other languages stay. Before, 23 of them were lost with the bracket.
 - [x] The card for every dot, also for single edits, with the time and the language of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
   - It only moves aside if the card would cover the dot, and back when the card closes, unless the visitor has moved it.
   - Choosing a trail in the list still shows the whole trail first. A button below its sentence opens the first place.

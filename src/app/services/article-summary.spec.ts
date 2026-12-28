@@ -80,14 +80,20 @@ describe('an article summary', () => {
       expect(textOf('大'.repeat(500), 'ja')).toBe(`${'大'.repeat(320)}…`);
     });
 
-    it('leaves out pronunciations and empty brackets, but no others', () => {
-      expect(textOf('Merck (French pronunciation: [mɛʁk]; Picard: Merk) is a village.')).toBe(
-        'Merck is a village.',
+    it('does not end inside a bracket', () => {
+      const text = 'The Highveld (Afrikaans: Hoëveld, lit. High Field) is a plateau.';
+      const sentence = `Many ${'word '.repeat(60)}follow.`;
+      expect(textOf(`${text} ${sentence}`)).toBe(text);
+      const long = `The Highveld (Afrikaans: Hoëveld, lit. 'High Field') is ${'word '.repeat(80)}end.`;
+      expect(textOf(long)).toMatch(/word…$/);
+      const members = `Der ${'Verein '.repeat(22)}(Stand: 26. Juli 2026).`;
+      expect(textOf(`${members} Mehr.`, 'de')).toBe(members);
+    });
+
+    it('has no pronunciations', () => {
+      expect(textOf('Merck (French pronunciation: [mɛʁk]; Picard: Merk) is\na village.')).toBe(
+        'Merck (Picard: Merk) is a village.',
       );
-      expect(textOf('Tbilisi ( ; ) is\nthe capital (since 1918).')).toBe(
-        'Tbilisi is the capital (since 1918).',
-      );
-      expect(textOf('塚西（、）は駅。', 'ja')).toBe('塚西は駅。');
     });
   });
 
@@ -190,5 +196,20 @@ describe('an article summary', () => {
     const entities = { Q994: { descriptions: { en: { value: 'capital of Georgia' } } } };
     expect(toDescription({ entities }, 'Q994')).toBe('capital of Georgia');
     expect(toDescription({ entities: { Q994: {} } }, 'Q994')).toBeNull();
+  });
+
+  it('has no description if it is only a note for editors', () => {
+    const notes = [
+      'for other monasteries, see Saint George',
+      'Wikimedia disambiguation page',
+      'Topics referred to by the same term',
+    ];
+    for (const value of notes) {
+      expect(summary({ description: value })?.description).toBeNull();
+      const entities = { Q994: { descriptions: { en: { value } } } };
+      expect(toDescription({ entities }, 'Q994')).toBeNull();
+    }
+    const see = 'Catholic titular see in Palestine';
+    expect(summary({ description: see })?.description).toBe(see);
   });
 });
