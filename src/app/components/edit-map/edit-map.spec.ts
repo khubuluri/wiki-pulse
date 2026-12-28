@@ -48,9 +48,6 @@ const tbilisi: Place = {
   latitude: 41.7,
 };
 
-/** Every curve between two places has 32 parts. */
-const isPlace = (_: unknown, index: number) => index % 32 === 0;
-
 describe('EditMap', () => {
   let fixture: ComponentFixture<EditMap>;
   const lit = signal<readonly Trail[]>([]);
@@ -87,6 +84,15 @@ describe('EditMap', () => {
   };
   const drawn = (source: 'dots' | 'line') =>
     mapLibre.sources[source].setData.mock.lastCall?.[0].features;
+  /** The longitudes of the places that the line goes through. */
+  const line = (): number[] | undefined => {
+    const curves: number[][][] = (drawn('line') ?? []).map(
+      ({ geometry }: { geometry: { coordinates: number[][] } }) => geometry.coordinates,
+    );
+    return curves.length
+      ? [curves[0][0][0], ...curves.map((curve) => curve[curve.length - 1][0])]
+      : undefined;
+  };
 
   it('draws places found before the map finished loading', async () => {
     expect(mapLibre.sources.dots.setData).not.toHaveBeenCalled();
@@ -94,6 +100,12 @@ describe('EditMap', () => {
 
     expect(drawn('dots')).toHaveLength(1);
     expect(drawn('dots')[0].geometry).toEqual({ type: 'Point', coordinates: [44.8, 41.7] });
+  });
+
+  it('keeps every point of the line, so that curves have no corners', async () => {
+    await finishLoading();
+    const smooth = expect.objectContaining({ tolerance: 0 });
+    expect(mapLibre.map.addSource).toHaveBeenCalledWith('line', smooth);
   });
 
   it('draws new places as they are found', async () => {
@@ -177,10 +189,6 @@ describe('EditMap', () => {
       editor,
       stops: places.map((place) => ({ place, time: new Date() })),
     });
-    const line = () =>
-      drawn('line')[0]
-        ?.geometry.coordinates.filter(isPlace)
-        .map(([longitude]: number[]) => longitude);
 
     beforeEach(async () => {
       await setTrails(trail('A', porto, lisbon), trail('B', faro, sagres));
@@ -195,7 +203,6 @@ describe('EditMap', () => {
       expect(mapLibre.canvas.style.cursor).toBe('pointer');
 
       await pointAt(faro);
-      expect(drawn('line')).toHaveLength(1);
       expect(line()).toEqual([3, 4]);
 
       await pointAt();
@@ -307,10 +314,6 @@ describe('EditMap', () => {
       container.dispatchEvent(new Event(type));
       await fixture.whenStable();
     };
-    const line = () =>
-      drawn('line')[0]
-        ?.geometry.coordinates.filter(isPlace)
-        .map(([longitude]: number[]) => longitude);
     const start = async (trails: Trail[], turns = trails.map(({ editor }) => editor)) => {
       await setTrails(...trails);
       fixture.componentRef.setInput('turns', turns);

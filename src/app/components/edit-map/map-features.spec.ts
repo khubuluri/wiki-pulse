@@ -28,39 +28,48 @@ describe('toBounds', () => {
 });
 
 describe('toLine', () => {
-  const coordinates = (...places: Place[]) =>
-    toLine(trail('A', ...places)).features[0].geometry.coordinates;
-  /** Every curve between two places has 32 parts. */
-  const atPlaces = (...places: Place[]) => coordinates(...places).filter((_, i) => i % 32 === 0);
-  const longitudes = (...places: Place[]) => atPlaces(...places).map(([longitude]) => longitude);
+  const curves = (...places: Place[]) =>
+    toLine(trail('A', ...places)).features.map(({ geometry }) => geometry.coordinates);
+  /** Where each curve starts and ends. */
+  const ends = (...places: Place[]) =>
+    curves(...places).map((curve) => [curve[0][0], curve.at(-1)![0]]);
 
   it('joins the places of a trail in order, in its colour', () => {
-    const places = [place('Porto', -8.6, 41.1), place('Lisbon', -9.1, 38.7)];
-    const { features } = toLine(trail('A', ...places));
+    const places = [
+      place('Porto', -8.6, 41.1),
+      place('Lisbon', -9.1, 38.7),
+      place('Faro', -7.9, 37),
+    ];
+    const [first, second] = curves(...places);
 
-    expect(features).toHaveLength(1);
-    expect(atPlaces(...places)).toEqual([
+    expect(curves(...places)).toHaveLength(2);
+    expect([first[0], first.at(-1)]).toEqual([
       [-8.6, 41.1],
       [-9.1, 38.7],
     ]);
-    expect(features[0].properties.color).toBe(trailColor('A'));
+    expect([second[0], second.at(-1)]).toEqual([
+      [-9.1, 38.7],
+      [-7.9, 37],
+    ]);
+    const colors = toLine(trail('A', ...places)).features.map(({ properties }) => properties.color);
+    expect(colors).toEqual([trailColor('A'), trailColor('A')]);
   });
 
   it('bends gently, and to the other side on the way back', () => {
     const [west, east] = [place('West', 0), place('East', 40)];
-    const middle = (...places: Place[]) => coordinates(...places)[16];
+    const middle = (...places: Place[]) => curves(...places)[0][16];
     const [there, back] = [middle(west, east), middle(east, west)];
 
     expect(there[0]).toBeCloseTo(20);
     expect(back[0]).toBeCloseTo(20);
-    // A tenth of the way of 40 degrees.
-    expect(there[1]).toBeGreaterThan(3.5);
-    expect(there[1]).toBeLessThan(4.5);
+    // About 6% of the 40 degrees between them.
+    expect(there[1]).toBeGreaterThan(2);
+    expect(there[1]).toBeLessThan(3);
     expect(back[1]).toBeCloseTo(-there[1]);
   });
 
   it('crosses the Pacific in one smooth curve', () => {
-    const line = coordinates(place('Tokyo', 140, 35), place('Los Angeles', -118, 34));
+    const [line] = curves(place('Tokyo', 140, 35), place('Los Angeles', -118, 34));
     const steps = line.slice(1).map(([longitude], i) => longitude - line[i][0]);
     expect(Math.min(...steps)).toBeGreaterThan(0);
     expect(Math.max(...steps)).toBeLessThan(5);
@@ -71,16 +80,18 @@ describe('toLine', () => {
   });
 
   it('crosses the Pacific the short way, in both directions', () => {
-    expect(longitudes(place('Tokyo', 140), place('Los Angeles', -118))).toEqual([140, 242]);
-    expect(longitudes(place('Los Angeles', -118), place('Tokyo', 140))).toEqual([-118, -220]);
+    expect(ends(place('Tokyo', 140), place('Los Angeles', -118))).toEqual([[140, 242]]);
+    expect(ends(place('Los Angeles', -118), place('Tokyo', 140))).toEqual([[-118, -220]]);
   });
 
   it('comes back after crossing the Pacific, and leaves other lines alone', () => {
-    expect(
-      longitudes(place('Tokyo', 140), place('Los Angeles', -118), place('New York', -74)),
-    ).toEqual([140, 242, 286]);
-    expect(longitudes(place('London', 0), place('Delhi', 77), place('Tokyo', 140))).toEqual([
-      0, 77, 140,
+    expect(ends(place('Tokyo', 140), place('Los Angeles', -118), place('New York', -74))).toEqual([
+      [140, 242],
+      [242, 286],
+    ]);
+    expect(ends(place('London', 0), place('Delhi', 77), place('Tokyo', 140))).toEqual([
+      [0, 77],
+      [77, 140],
     ]);
   });
 
@@ -91,42 +102,51 @@ describe('toLine', () => {
   });
 });
 
-describe('the size of a trail', () => {
-  const sizeOf = (...places: Place[]) => {
+describe('the space around places and lines', () => {
+  /** In whole degrees along the equator. */
+  const degrees = ({ properties }: { properties: { gap?: number; span?: number } }) => ({
+    gap: Math.round(properties.gap! * 360),
+    span: Math.round(properties.span! * 360),
+  });
+  const ofDots = (...places: Place[]) => {
     const lit = trail('A', ...places);
-    const { gap, span } = toDots(places, [lit], lit).features[0].properties;
-    // In degrees along the equator.
-    return { gap: gap! * 360, span: span! * 360 };
+    return toDots(places, [lit], lit).features.map(degrees);
   };
+  const ofLines = (...places: Place[]) => toLine(trail('A', ...places)).features.map(degrees);
 
-  it('knows the typical space between places, and how far the trail reaches', () => {
-    const crowd = [0, 1, 2, 3].map((longitude) => place(`P${longitude}`, longitude));
-    const { gap, span } = sizeOf(...crowd, place('Far', 90));
-    expect(gap).toBeCloseTo(1);
-    expect(span).toBeCloseTo(90);
+  it('is shared by a crowd, and larger for a place far away', () => {
+    // The first two are closer together than usual, but look like the rest of the crowd.
+    const crowd = [0, 1, 11, 21, 31].map((longitude) => place(`P${longitude}`, longitude));
+    const dots = ofDots(...crowd, place('Far', 90));
+    expect(dots.map(({ gap }) => gap)).toEqual([10, 10, 10, 10, 10, 59]);
+    expect(dots.map(({ span }) => span)).toEqual(Array(6).fill(90));
   });
 
-  it('is measured the short way across the Pacific', () => {
-    const { gap, span } = sizeOf(place('Fiji', 178), place('Samoa', -172));
-    expect(gap).toBeCloseTo(10);
-    expect(span).toBeCloseTo(10);
-  });
-
-  it('is the same for the line, and only given to the lit trail', () => {
-    const [porto, faro, kyoto] = [place('Porto', 0), place('Faro', 1), place('Kyoto', 90)];
-    const lit = trail('A', porto, faro);
-    const { gap, span } = toLine(lit).features[0].properties;
-    const dots = toDots([porto, faro, kyoto], [lit, trail('B', kyoto)], lit).features;
-    expect(dots.map(({ properties }) => [properties.gap, properties.span])).toEqual([
-      [gap, span],
-      [gap, span],
-      [undefined, undefined],
+  it('is the length of each line, so that a long one stays clear next to short ones', () => {
+    expect(ofLines(place('A', 0), place('B', 2), place('Far', 90))).toEqual([
+      { gap: 2, span: 90 },
+      { gap: 88, span: 90 },
     ]);
   });
 
+  it('is measured the short way across the Pacific', () => {
+    const places = [place('Fiji', 178), place('Samoa', -172)];
+    expect(ofDots(...places)).toEqual(Array(2).fill({ gap: 10, span: 10 }));
+    expect(ofLines(...places)).toEqual([{ gap: 10, span: 10 }]);
+  });
+
+  it('is only given to the lit trail', () => {
+    const [porto, kyoto] = [place('Porto', 0), place('Kyoto', 90)];
+    const lit = trail('A', porto);
+    const [inside, outside] = toDots([porto, kyoto], [lit, trail('B', kyoto)], lit).features;
+    expect(inside.properties).toHaveProperty('gap');
+    expect(outside.properties).not.toHaveProperty('gap');
+  });
+
   it('works for several places at the same spot, and for a single one', () => {
-    expect(sizeOf(place('Church', 5), place('Tower', 5))).toEqual({ gap: 0, span: 0 });
-    expect(sizeOf(place('Alone', 5))).toEqual({ gap: 360, span: 0 });
+    const together = { gap: 0, span: 0 };
+    expect(ofDots(place('Church', 5), place('Tower', 5))).toEqual([together, together]);
+    expect(ofDots(place('Alone', 5))).toEqual([{ gap: 360, span: 0 }]);
   });
 });
 

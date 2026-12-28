@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.4
+**Status:** Phase 3 (Design) · next task: 3.5
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -124,11 +124,11 @@ Branch: `phase-3-design`
   - No borders at sea, no railways or footpaths. Only countries are written in capitals.
   - Names come from OpenStreetMap, so a few look odd. The map service offers only one font.
   - Check by eye: the world, a country and a street, each with a lit trail.
-- [ ] **3.4 The trails.** Curved lines, and a glow that stays clear when many places are close together. Before, 30 towns in one region melted into a single blob.
+- [x] **3.4 The trails.** Curved lines, and a glow that stays clear when many places are close together. Before, 30 towns in one region melted into a single blob.
   - [x] Curves that always bend to the same side, so there and back are two lines.
   - [x] Lights and lines that shrink with the space between places. A tiny trail shines as one full light.
   - [x] New trail colours: the most vivid version of each hue or a lighter one, because darker ones looked dull.
-  - [ ] Try: every line and light decides for itself. When most places are close together, the few far away and the long lines to them are too faint. Dropping far places instead would be untrue. If the logic gets too complicated, leave it out.
+  - [x] Every line and light decides for itself, so the few places far away from a crowd, and the long lines to them, stay clear. Dropping far places instead would be untrue.
   - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
 - [ ] **3.5 The animation switch.** Starts off for visitors whose system asks for less motion, and on for everyone else. It comes before new motion, so that every animation obeys it from the start.
   - Done: tests cover both starting positions, and flying to a trail and back.

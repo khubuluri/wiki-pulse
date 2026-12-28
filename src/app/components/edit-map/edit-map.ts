@@ -242,7 +242,8 @@ function bySpace(
 }
 
 function addLayers(map: MapLibreMap): void {
-  map.addSource(LINE, { type: 'geojson', data: toLine() });
+  // By default the map leaves out points of a line, which gives the curves corners.
+  map.addSource(LINE, { type: 'geojson', data: toLine(), tolerance: 0 });
   map.addSource(DOTS, { type: 'geojson', data: toDots([], []) });
 
   map.addLayer({

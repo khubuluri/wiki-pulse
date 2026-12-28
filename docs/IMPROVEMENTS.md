@@ -4,7 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
-| [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 30 of 66 places told apart | 39 |
+| [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 27 towns seen as 1 light | 9 lights |
 | [Keep the trails lighting up](#keep-the-trails-lighting-up) | None lit while the mouse sent signals | A new one every 5 seconds |
 | [Redraw the map only on changes](#redraw-the-map-only-on-changes) | 24% processor use | 10% |
 | [Forget old edits](#forget-old-edits) | 6,480 edits in memory | 2,800 |
@@ -19,9 +19,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 - **Problem:** the places of a lit trail glow. When many are close together, the glows melted into one blob, such as 27 towns in the north of France.
 - **Cause:** every light had the same size on the screen, however little space there was between them.
-- **Fix:** the map knows the typical space between the places of a trail, and makes lights and lines smaller when there is less of it on the screen.
-- **What did not work:** a size for each place on its own looked random, because two neighbouring towns shrank while the rest stayed large. And trails too small to see any detail nearly vanished when they lit up, so those now shine as one full light.
-- **Result:** the same nine live trails were drawn both ways on the same map, and the separate lights counted. Two zoom steps out from where a trail opens, 39 of 66 places can be told apart instead of 30, and four steps out 22 instead of 16. Where a trail opens, little changed (54 instead of 53), because there was enough space already.
+- **Fix:** the map knows how much space there is around each place, and makes lights and lines smaller when there is less of it on the screen. Places in a crowd share one size, and only a place far away from the others gets a larger light.
+- **What did not work:**
+  - A size for each place on its own looked random, because two neighbouring towns shrank while the rest stayed large.
+  - One size for the whole trail made far places and the long lines to them too faint, because the crowd decided for them.
+  - Trails too small to see any detail nearly vanished when they lit up, so those now shine as one full light.
+- **Result:** live trails were drawn both ways on the same map, and the separate lights counted.
+  - Dense trails gain the most: two zoom steps out from where it opens, a trail of 27 towns went from 1 light to 9. In all nine trails of that sample, 39 of 66 places could be told apart instead of 30.
+  - Small trails gain little. In a later sample of eight trails, the largest with 13 places, it was 30 of 42 both before and after, and 20 instead of 17 four steps out.
+  - The first sample was measured before far places got larger lights. On the second one, that change made a difference of one light at most.
 
 ## Keep the trails lighting up
 *26 December 2026*

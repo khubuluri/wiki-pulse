@@ -4,19 +4,19 @@ import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
 
 /** How far a line bends to the side, as a part of its length. */
-const BEND = 0.1;
+const BEND = 0.06;
 const POINTS_PER_CURVE = 32;
 
-/** Both in widths of the world, so that the map can tell how much space a trail has on the screen. */
-interface TrailSize {
-  /** The typical space between its places. */
+/** Both in widths of the world, so that the map can tell how much space there is on the screen. */
+interface Space {
+  /** The space around a place, or the length of a line. */
   readonly gap: number;
-  /** From one end of the trail to the other. */
+  /** From one end of the whole trail to the other. */
   readonly span: number;
 }
 
-/** Only the places of the highlighted trail have its size. */
-interface DotProperties extends Partial<TrailSize> {
+/** Only the places of the highlighted trail have a space. */
+interface DotProperties extends Partial<Space> {
   readonly placeId: string;
   /** The colour of the trail that the place is part of, if any. */
   readonly color?: string;
@@ -25,7 +25,7 @@ interface DotProperties extends Partial<TrailSize> {
   readonly dimmed: boolean;
 }
 
-interface LineProperties extends TrailSize {
+interface LineProperties extends Space {
   readonly color: string;
 }
 
@@ -41,8 +41,8 @@ export function toDots(
       stops.map(({ place }) => [place.id, trailColor(editor)] as const),
     ),
   );
-  const highlightedIds = new Set(highlighted?.stops.map(({ place }) => place.id));
-  const size = highlighted && sizeOf(highlighted);
+  const gaps = highlighted ? spaces(highlighted) : new Map<string, number>();
+  const span = highlighted && spanOf(pathOf(highlighted));
 
   return {
     type: 'FeatureCollection',
@@ -52,35 +52,39 @@ export function toDots(
       properties: {
         placeId: id,
         color: colors.get(id),
-        highlighted: highlightedIds.has(id),
-        dimmed: highlighted !== undefined && !highlightedIds.has(id),
-        ...(highlightedIds.has(id) && size),
+        highlighted: gaps.has(id),
+        dimmed: highlighted !== undefined && !gaps.has(id),
+        ...(gaps.has(id) && { gap: gaps.get(id), span }),
       },
     })),
   };
 }
 
-/** Curves through the places of a trail in time order, or nothing without a trail. */
+/** A curve from each place of a trail to the next in time order, or nothing without a trail. */
 export function toLine(trail?: Trail): FeatureCollection<LineString, LineProperties> {
   if (!trail) return { type: 'FeatureCollection', features: [] };
 
-  const path = shortestPath(trail.stops.map(({ place }) => place));
-  const coordinates = path.flatMap((end, i) => (i === 0 ? [end] : curve(path[i - 1], end)));
+  const path = pathOf(trail);
+  const color = trailColor(trail.editor);
+  const span = spanOf(path);
   return {
     type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates },
-        properties: { color: trailColor(trail.editor), ...sizeOf(trail) },
+    features: path.slice(1).map((end, i) => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [path[i], ...curve(path[i], end)] },
+      properties: {
+        color,
+        // Each curve has its own strength, so that a long one stays clear next to a crowd.
+        gap: distance(toWorld(path[i]), toWorld(end)),
+        span,
       },
-    ],
+    })),
   };
 }
 
 /** The smallest area around a trail, as west, south, east and north. */
-export function toBounds({ stops }: Trail): [number, number, number, number] {
-  const path = shortestPath(stops.map(({ place }) => place));
+export function toBounds(trail: Trail): [number, number, number, number] {
+  const path = pathOf(trail);
   const longitudes = path.map(([longitude]) => longitude);
   const latitudes = path.map(([, latitude]) => latitude);
   return [
@@ -95,9 +99,9 @@ export function toBounds({ stops }: Trail): [number, number, number, number] {
  * Goes the short way round between places. From Tokyo (140) to Los Angeles (-118) that means
  * continuing east to 242, which the map draws across the Pacific, instead of back over Asia.
  */
-function shortestPath(places: readonly Place[]): Position[] {
-  let previous = places[0].longitude;
-  return places.map(({ longitude, latitude }) => {
+function pathOf({ stops }: Trail): Position[] {
+  let previous = stops[0].place.longitude;
+  return stops.map(({ place: { longitude, latitude } }) => {
     previous = longitude + 360 * Math.round((previous - longitude) / 360);
     return [previous, latitude];
   });
@@ -119,14 +123,25 @@ function curve(start: Position, end: Position): Position[] {
   return [...points, end];
 }
 
-function sizeOf({ stops }: Trail): TrailSize {
-  const points = shortestPath(stops.map(({ place }) => place)).map(toWorld);
-  const distances = points.map(([x, y], i) =>
-    points.filter((_, j) => j !== i).map((other) => Math.hypot(other[0] - x, other[1] - y)),
+/** The space around each place of a trail, by place ID. */
+function spaces(trail: Trail): Map<string, number> {
+  const points = pathOf(trail).map(toWorld);
+  const nearest = points.map((point, i) =>
+    Math.min(1, ...points.filter((_, j) => j !== i).map((other) => distance(point, other))),
   );
-  const nearest = distances.map((each) => Math.min(1, ...each)).sort((a, b) => a - b);
   // Half of the places have a neighbour closer than this, and half do not.
-  return { gap: nearest[Math.floor(nearest.length / 2)], span: Math.max(0, ...distances.flat()) };
+  const typical = [...nearest].sort((a, b) => a - b)[Math.floor(nearest.length / 2)];
+  // A crowd shares one size, and only places further away than usual get more.
+  return new Map(trail.stops.map(({ place }, i) => [place.id, Math.max(typical, nearest[i])]));
+}
+
+function spanOf(path: readonly Position[]): number {
+  const points = path.map(toWorld);
+  return Math.max(0, ...points.flatMap((a) => points.map((b) => distance(a, b))));
+}
+
+function distance([x1, y1]: Position, [x2, y2]: Position): number {
+  return Math.hypot(x2 - x1, y2 - y1);
 }
 
 /** Where a place is on the flat map, which is one wide and one high. North is up. */
