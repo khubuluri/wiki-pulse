@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: load the next places of a trail ahead
+**Status:** Phase 4 (Follow a trail) · next task: two faults in the texts
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -184,10 +184,9 @@ Branch: `phase-4-cards`
   - It costs no extra requests, and the first sentence comes sooner: after about 2.7 seconds instead of 4.2.
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
 - [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
-- [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
-  - The buttons, the arrow keys and the flights are there. Loading ahead is missing: in one check, the first 9 places took 0.5 to 1.5 seconds each, and after that three in a row took more than 4, most likely because of our limit of 60 requests a minute.
-  - A starting point for loading, to be measured and changed: the opened place first, then the next 5 as one group, and 5 more when 2 are left. One by one, a trail of 20 places could use up all requests of a minute.
-  - Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
+- [x] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
+  - The opened place loads first, then the next 5 as one group, and 5 more when 2 are left. Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
+  - A trail of 14 places takes 13 requests instead of 42, and after the first place the text is there at once.
 - [ ] A trail that grows while somebody is reading it
 - [ ] Everything works with the keyboard alone, and the focus never gets lost
   - → also starts a chosen trail, so that one key does the whole trip. While the map itself is selected, → still moves the map. Today, the button that starts a trail comes after the whole list and the map.

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { LANGUAGES } from '../../models/language';
 import { Picture } from '../../models/place-details';
@@ -64,6 +64,11 @@ export class PlaceNote {
   });
 
   constructor() {
+    effect(() => {
+      // The opened place comes first.
+      if (!this.details.isLoading())
+        this.detailsService.loadAhead(this.stops().slice(this.index() + 1));
+    });
     // Before the map gets the key, which would move sideways.
     const onKey = (event: KeyboardEvent) => this.onKey(event);
     document.addEventListener('keydown', onKey, { capture: true });

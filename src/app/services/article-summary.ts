@@ -17,8 +17,19 @@ const DRAWINGS = new Set(
   coat arms blason wappen escudo stemma arması herb герб logo`.split(/\s+/),
 );
 
+/** What Wikipedia calls a page, if that is not the title we asked for. */
+interface Renamed {
+  readonly from: string;
+  readonly to: string;
+}
+
+interface Renames {
+  readonly normalized?: readonly Renamed[];
+  readonly redirects?: readonly Renamed[];
+}
+
 export interface SummaryResponse extends ApiResponse {
-  readonly query?: {
+  readonly query?: Renames & {
     readonly pages?: readonly {
       readonly title: string;
       readonly missing?: boolean;
@@ -36,8 +47,9 @@ export interface SummaryResponse extends ApiResponse {
 }
 
 export interface FileResponse extends ApiResponse {
-  readonly query?: {
+  readonly query?: Renames & {
     readonly pages?: readonly {
+      readonly title: string;
       readonly imageinfo?: readonly {
         readonly descriptionurl: string;
         readonly extmetadata?: {
@@ -69,23 +81,30 @@ export interface Summary {
   readonly englishTitle: string | null;
 }
 
-/** Asks for the introduction, the picture and the English version of an article. */
-export function summaryQuery(title: string, language: LanguageCode): Record<string, string> {
+/** Asks for the introduction, the picture and the English version of up to 20 articles. */
+export function summaryQuery(
+  titles: readonly string[],
+  language: LanguageCode,
+): Record<string, string> {
   return {
     action: 'query',
-    titles: title,
+    titles: titles.join('|'),
     redirects: '1',
     prop: language === 'en' ? 'extracts|pageimages|description' : 'extracts|pageimages|langlinks',
     exintro: '1',
     explaintext: '1',
     piprop: 'thumbnail|name',
     pithumbsize: `${PICTURE_WIDTH}`,
-    ...(language !== 'en' && { lllang: 'en' }),
+    ...(language !== 'en' && { lllang: 'en', lllimit: 'max' }),
   };
 }
 
-export function toSummary(response: SummaryResponse, language: LanguageCode): Summary | null {
-  const page = response.query?.pages?.[0];
+export function toSummary(
+  { query }: SummaryResponse,
+  asked: string,
+  language: LanguageCode,
+): Summary | null {
+  const page = findPage(query?.pages, asked, query);
   if (!page || page.missing) return null;
 
   const { title, extract, description, thumbnail, pageimage, langlinks } = page;
@@ -102,25 +121,47 @@ export function toSummary(response: SummaryResponse, language: LanguageCode): Su
   };
 }
 
-/** Asks for the licence and the author. Most licences ask for the author's name beside the picture. */
-export function fileQuery(file: string): Record<string, string> {
+/** Asks for the licence and the author of each file. Most licences want the author named. */
+export function fileQuery(files: readonly string[]): Record<string, string> {
   return {
     action: 'query',
-    titles: `File:${file}`,
+    titles: files.map(toFileTitle).join('|'),
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
     iiextmetadatafilter: 'LicenseShortName|Artist|Attribution',
   };
 }
 
-export function toPicture(response: FileResponse, picture: Summary['picture']): Picture | null {
-  const info = response.query?.pages?.[0]?.imageinfo?.[0];
+export function toPicture(
+  { query }: FileResponse,
+  file: string,
+  picture: Summary['picture'],
+): Picture | null {
+  const info = findPage(query?.pages, toFileTitle(file), query)?.imageinfo?.[0];
   const { LicenseShortName, Artist, Attribution } = info?.extmetadata ?? {};
   const licence = LicenseShortName?.value;
   // Without a licence there is nothing to credit, so the picture stays away.
   if (!picture || !info || !licence) return null;
   const author = toName(Attribution?.value) ?? toName(Artist?.value);
   return { ...picture, pageUrl: info.descriptionurl, licence, author };
+}
+
+function toFileTitle(file: string): string {
+  return `File:${file}`;
+}
+
+/** Finds the page we asked for, which may have come back under another title. */
+function findPage<T extends { readonly title: string }>(
+  pages: readonly T[] = [],
+  asked: string,
+  { normalized = [], redirects = [] }: Renames = {},
+): T | undefined {
+  // Wikipedia tidies the title up first, and then follows redirects.
+  const title = [...normalized, ...redirects].reduce(
+    (current, { from, to }) => (from === current ? to : current),
+    asked,
+  );
+  return pages.find((page) => page.title === title);
 }
 
 function toName(html: string | undefined): string | null {
@@ -138,8 +179,13 @@ function toName(html: string | undefined): string | null {
   );
 }
 
-export function descriptionQuery(placeId: string): Record<string, string> {
-  return { action: 'wbgetentities', ids: placeId, props: 'descriptions', languages: 'en' };
+export function descriptionQuery(placeIds: readonly string[]): Record<string, string> {
+  return {
+    action: 'wbgetentities',
+    ids: placeIds.join('|'),
+    props: 'descriptions',
+    languages: 'en',
+  };
 }
 
 export function toDescription(response: DescriptionResponse, placeId: string): string | null {

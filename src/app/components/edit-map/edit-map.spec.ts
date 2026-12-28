@@ -114,7 +114,7 @@ describe('EditMap', () => {
         // What the note says is tested with the note.
         {
           provide: PlaceDetailsService,
-          useValue: { load: () => of({ title: '', picture: null }) },
+          useValue: { loadAhead: () => undefined, load: () => of({ title: '', picture: null }) },
         },
         {
           provide: TrailService,

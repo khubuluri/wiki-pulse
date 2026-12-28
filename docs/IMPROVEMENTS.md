@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Load the next places ahead](#load-the-next-places-ahead) | Up to 0.9 seconds for each text, or more than 8 | At once |
 | [Ask Wikidata a faster question](#ask-wikidata-a-faster-question) | 4.2 seconds to the first sentence | 2.7 seconds |
 | [Recover after opening offline](#recover-after-opening-offline) | 28 seconds to the first trails | 3 to 4 seconds |
 | [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 27 towns seen as 1 light | 9 lights |
@@ -15,6 +16,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Load the next places ahead
+*29 December 2026*
+
+- **Problem:** going through a trail meant waiting at every place, and in a long trail some places took more than 8 seconds.
+- **Cause:** every place was loaded only when it was opened, with up to three requests of its own: the article, its English version and the photo's licence. A trail of 14 places could use up most of the app's limit of 60 requests a minute, which most likely caused the long waits.
+- **Fix:** after the opened place, the next five are loaded together, and five more when only two are left. What is asked at the same moment, in the same way, leaves as one request. The photos of the next two places are fetched too.
+- **Result:** old and new version side by side, on the same trail of 14 places, with 2.5 seconds for each: 13 requests instead of 42. The text of every place after the first was there at once, instead of after 0.4 to 0.9 seconds, and none was missing. Before, two had not appeared after 8 seconds. Asking for five places took about as long as asking for one, roughly 0.2 seconds.
+- **What it does not solve:** the first place still takes about half a second. In a quick run, with 0.7 seconds for each place, one early photo was half a second late. Places before the opened one are not loaded ahead.
 
 ## Ask Wikidata a faster question
 *29 December 2026*

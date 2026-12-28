@@ -1,6 +1,7 @@
 import { LanguageCode } from '../models/language';
 import {
   SummaryResponse,
+  descriptionQuery,
   fileQuery,
   summaryQuery,
   toDescription,
@@ -12,22 +13,36 @@ type Page = NonNullable<NonNullable<SummaryResponse['query']>['pages']>[number];
 
 const thumbnail = { source: 'https://example.org/photo.jpg', width: 640, height: 480 };
 const summary = (page: Partial<Page>, language: LanguageCode = 'en') =>
-  toSummary({ query: { pages: [{ title: 'Tbilisi', ...page }] } }, language);
+  toSummary({ query: { pages: [{ title: 'Tbilisi', ...page }] } }, 'Tbilisi', language);
 const textOf = (extract: string, language?: LanguageCode) => summary({ extract }, language)?.text;
 
 describe('an article summary', () => {
   it('asks other languages for the English version, and English for the description', () => {
-    expect(summaryQuery('Tiflis', 'de')).toMatchObject({
-      titles: 'Tiflis',
+    expect(summaryQuery(['Tiflis', 'Batumi'], 'de')).toMatchObject({
+      titles: 'Tiflis|Batumi',
       prop: 'extracts|pageimages|langlinks',
       lllang: 'en',
+      // Otherwise only ten articles would get their English version.
+      lllimit: 'max',
     });
-    expect(summaryQuery('Tbilisi', 'en')['prop']).toBe('extracts|pageimages|description');
+    expect(summaryQuery(['Tbilisi'], 'en')['prop']).toBe('extracts|pageimages|description');
   });
 
   it('has nothing if the article is gone', () => {
     expect(summary({ missing: true })).toBeNull();
-    expect(toSummary({}, 'en')).toBeNull();
+    expect(toSummary({}, 'Tbilisi', 'en')).toBeNull();
+  });
+
+  it('finds each article in a joint response, also under a new title', () => {
+    const query = {
+      normalized: [{ from: 'old_Tiflis', to: 'Old Tiflis' }],
+      redirects: [{ from: 'Old Tiflis', to: 'Tbilisi' }],
+      pages: [{ title: 'Batumi' }, { title: 'Tbilisi' }],
+    };
+    const titleOf = (asked: string) => toSummary({ query }, asked, 'en')?.title;
+    expect(titleOf('old_Tiflis')).toBe('Tbilisi');
+    expect(titleOf('Batumi')).toBe('Batumi');
+    expect(titleOf('Gori')).toBeUndefined();
   });
 
   it('works for an article without a text, a picture or an English version', () => {
@@ -96,21 +111,28 @@ describe('an article summary', () => {
     });
 
     const picture = { url: thumbnail.source, width: 640, height: 480 };
+    const file = 'Tbilisi_view.jpg';
     const pageUrl = 'https://commons.wikimedia.org/wiki/File:Tbilisi_view.jpg';
     const answer = (extmetadata: object) => ({
-      query: { pages: [{ imageinfo: [{ descriptionurl: pageUrl, extmetadata }] }] },
+      query: {
+        normalized: [{ from: `File:${file}`, to: 'File:Tbilisi view.jpg' }],
+        pages: [
+          { title: 'File:Other.jpg' },
+          { title: 'File:Tbilisi view.jpg', imageinfo: [{ descriptionurl: pageUrl, extmetadata }] },
+        ],
+      },
     });
 
     it('needs a licence', () => {
       const licence = 'CC BY-SA 4.0';
-      expect(toPicture(answer({ LicenseShortName: { value: licence } }), picture)).toEqual({
+      expect(toPicture(answer({ LicenseShortName: { value: licence } }), file, picture)).toEqual({
         ...picture,
         pageUrl,
         licence,
         author: null,
       });
-      expect(toPicture(answer({}), picture)).toBeNull();
-      expect(toPicture({}, picture)).toBeNull();
+      expect(toPicture(answer({}), file, picture)).toBeNull();
+      expect(toPicture({}, file, picture)).toBeNull();
     });
 
     describe('credit', () => {
@@ -122,7 +144,7 @@ describe('an article summary', () => {
           ...(Artist !== undefined && { Artist: toValue(Artist) }),
           ...(Attribution !== undefined && { Attribution: toValue(Attribution) }),
         };
-        return toPicture(answer(fields), picture)?.author;
+        return toPicture(answer(fields), file, picture)?.author;
       };
 
       it('names the author, without the links and line breaks around the name', () => {
@@ -155,8 +177,8 @@ describe('an article summary', () => {
     });
 
     it('is asked for with its licence and its author', () => {
-      expect(fileQuery('Tbilisi_view.jpg')).toMatchObject({
-        titles: 'File:Tbilisi_view.jpg',
+      expect(fileQuery([file, 'Hof.jpg'])).toMatchObject({
+        titles: 'File:Tbilisi_view.jpg|File:Hof.jpg',
         iiprop: 'url|extmetadata',
         iiextmetadatafilter: 'LicenseShortName|Artist|Attribution',
       });
@@ -164,6 +186,7 @@ describe('an article summary', () => {
   });
 
   it('takes the English words of a place from Wikidata', () => {
+    expect(descriptionQuery(['Q994', 'Q25475'])['ids']).toBe('Q994|Q25475');
     const entities = { Q994: { descriptions: { en: { value: 'capital of Georgia' } } } };
     expect(toDescription({ entities }, 'Q994')).toBe('capital of Georgia');
     expect(toDescription({ entities: { Q994: {} } }, 'Q994')).toBeNull();

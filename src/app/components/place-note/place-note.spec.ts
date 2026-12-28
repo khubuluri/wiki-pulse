@@ -44,14 +44,16 @@ describe('PlaceNote', () => {
   let highlight: HighlightService;
   let details: Subject<PlaceDetails>;
   let load: ReturnType<typeof vi.fn>;
+  let loadAhead: ReturnType<typeof vi.fn>;
   const trails = signal<readonly Trail[]>([]);
 
   beforeEach(() => {
     trails.set([trail]);
     load = vi.fn(() => (details = new Subject()));
+    loadAhead = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        { provide: PlaceDetailsService, useValue: { load } },
+        { provide: PlaceDetailsService, useValue: { load, loadAhead } },
         {
           provide: TrailService,
           useValue: {
@@ -89,6 +91,19 @@ describe('PlaceNote', () => {
   const find = <T extends HTMLElement>(selector: string) =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
   const text = (selector: string) => find(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('loads the next places ahead, but only after the opened one', async () => {
+    await open(first, 'A');
+    expect(loadAhead).not.toHaveBeenCalled();
+    await answer();
+    expect(loadAhead).toHaveBeenLastCalledWith([second, third]);
+  });
+
+  it('has nothing to load ahead for a single edit', async () => {
+    await open(first);
+    await answer();
+    expect(loadAhead.mock.lastCall).toEqual([[]]);
+  });
 
   describe('what it says', () => {
     it('has the title and the position while the article loads', async () => {

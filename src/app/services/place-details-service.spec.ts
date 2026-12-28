@@ -1,6 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { LanguageCode } from '../models/language';
+import { Place } from '../models/place';
 import { PlaceDetails } from '../models/place-details';
 import { PlaceDetailsService } from './place-details-service';
 import { WikipediaClient } from './wikipedia-client';
@@ -49,7 +50,7 @@ describe('PlaceDetailsService', () => {
   const answerLicence = (name: string) => {
     const extmetadata = { LicenseShortName: { value: 'CC0' } };
     const imageinfo = [{ descriptionurl: 'its page', extmetadata }];
-    answer(name, { query: { pages: [{ imageinfo }] } });
+    answer(name, { query: { pages: [{ title: name.slice(name.indexOf('File:')), imageinfo }] } });
   };
   const last = () => results.at(-1);
 
@@ -161,5 +162,125 @@ describe('PlaceDetailsService', () => {
     open('en', 'Tbilisi');
     answerArticle('en.wikipedia.org Tbilisi', { missing: true });
     expect(results).toEqual(['failed']);
+  });
+
+  describe('loading ahead', () => {
+    let photos: string[];
+
+    beforeEach(() => {
+      photos = [];
+      const fakeImage = class {
+        set src(url: string) {
+          photos.push(url);
+        }
+      };
+      vi.stubGlobal('Image', fakeImage);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const place = (title: string, language: LanguageCode = 'en'): Place => ({
+      id: `Q-${title}`,
+      language,
+      title,
+      longitude: 0,
+      latitude: 0,
+    });
+    const places = [...'ABCDEFGHIJKL'].map((title) => place(title));
+    /** Everything that is sent now, as "host titles". Replies to each with these pages. */
+    const reply = (toPage: (title: string) => object) => {
+      vi.advanceTimersByTime(0);
+      return http
+        .match(() => true)
+        .map((request) => {
+          const { url, params } = request.request;
+          const asked = (params.get('titles') ?? params.get('ids'))!;
+          const pages = asked.split('|').map((title) => ({ title, ...toPage(title) }));
+          const entities = Object.fromEntries(
+            asked.split('|').map((id) => [id, { descriptions: { en: { value: `about ${id}` } } }]),
+          );
+          request.flush({ query: { pages }, entities });
+          return `${new URL(url).host} ${asked}`;
+        });
+    };
+    const withText = (title: string) => ({ extract: `About ${title}.` });
+    const detailsOf = (asked: Place) => {
+      let details: PlaceDetails | undefined;
+      service.load(asked).subscribe((next) => (details = next));
+      return details;
+    };
+
+    it('loads the next five places together, which are then there at once', () => {
+      service.loadAhead(places);
+      expect(reply(withText)).toEqual(['en.wikipedia.org A|B|C|D|E']);
+      expect(detailsOf(places[2])).toMatchObject({ title: 'C', text: 'About C.' });
+      expect(reply(withText)).toEqual([]);
+    });
+
+    it('loads five more when only two are left', () => {
+      service.loadAhead(places);
+      reply(withText);
+      service.loadAhead(places.slice(2));
+      expect(reply(withText)).toEqual([]);
+      service.loadAhead(places.slice(3));
+      expect(reply(withText)).toEqual(['en.wikipedia.org F|G|H|I|J']);
+    });
+
+    it('joins what follows too, and gives every place its own answer', () => {
+      const german = ['Tiflis', 'Batum', 'Hof', 'Ulm'].map((title) => place(title, 'de'));
+      const english = new Map([
+        ['Tiflis', 'Tbilisi'],
+        ['Batum', 'Batumi'],
+      ]);
+      service.loadAhead(german);
+      reply((title) => {
+        const inEnglish = english.get(title);
+        return { ...withText(title), ...(inEnglish && { langlinks: [{ title: inEnglish }] }) };
+      });
+      expect(reply(withText)).toEqual([
+        'en.wikipedia.org Tbilisi|Batumi',
+        'www.wikidata.org Q-Hof|Q-Ulm',
+      ]);
+      expect(german.map((each) => detailsOf(each)?.title)).toEqual([
+        'Tbilisi',
+        'Batumi',
+        'Hof',
+        'Ulm',
+      ]);
+      expect(detailsOf(german[3])?.description).toBe('about Q-Ulm');
+    });
+
+    it('fetches only the photos of the next two places, and each once', () => {
+      const extmetadata = { LicenseShortName: { value: 'CC0' } };
+      const toPage = (title: string) => ({
+        thumbnail: { ...thumbnail, source: `photo of ${title}` },
+        pageimage: `${title}.jpg`,
+        imageinfo: [{ descriptionurl: 'its page', extmetadata }],
+      });
+      service.loadAhead(places);
+      reply(toPage);
+      expect(reply(toPage)).toEqual([
+        'en.wikipedia.org File:A.jpg|File:B.jpg|File:C.jpg|File:D.jpg|File:E.jpg',
+      ]);
+      expect(photos).toEqual(['photo of A', 'photo of B']);
+
+      service.loadAhead(places);
+      service.loadAhead(places.slice(1));
+      expect(photos).toEqual(['photo of A', 'photo of B', 'photo of C']);
+    });
+
+    it('starts over after a failure, once somebody opens the place', () => {
+      service.loadAhead(places.slice(0, 3));
+      fail();
+      fail();
+      expect(detailsOf(places[0])).toBeUndefined();
+      expect(reply(withText)).toEqual(['en.wikipedia.org A']);
+      expect(detailsOf(places[0])).toMatchObject({ text: 'About A.' });
+    });
+
+    it('does not lose the other places when one article is gone', () => {
+      service.loadAhead(places.slice(0, 3));
+      reply((title) => (title === 'B' ? { missing: true } : withText(title)));
+      expect(detailsOf(places[2])).toMatchObject({ text: 'About C.' });
+    });
   });
 });
