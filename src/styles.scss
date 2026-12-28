@@ -1,5 +1,170 @@
-/* You can add global styles to this file, and also import other style files */
+@use '@fontsource-variable/newsreader';
+@use '@fontsource/im-fell-english/400.css' as fell;
+@use '@fontsource/im-fell-english/400-italic.css' as fell-italic;
+
+// IM Fell English draws a 1 like an I, so its numbers come from the other font.
+@font-face {
+  font-family: 'Plain Digits';
+  src: url('../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2')
+    format('woff2-variations');
+  font-weight: 200 800;
+  unicode-range: U+30-39;
+}
+
+// Midnight blue, cream and old gold. The map has the same colours in map-style.ts.
+:root {
+  --back: #070b1f;
+  --text: #f6ecd2;
+  --quiet: #c4b283;
+  --font: 'Newsreader Variable', serif;
+  --title-font: 'Plain Digits', 'IM Fell English', serif;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  // The same as the app's, so that nothing white flashes up while it loads.
+  background: var(--back);
+}
+
+// Says in the middle of the map why there is none. The map underneath can still be used.
+.notice {
+  position: absolute;
+  // Beside the list, where that lies on top of the map.
+  inset: 0 var(--covered) 0 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  color: var(--text);
+  font: 400 1.2rem/1.35 var(--title-font);
+  text-align: center;
+  pointer-events: none;
+
+  p {
+    max-width: 24rem;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  button {
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--quiet);
+    border-radius: 2rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &:hover {
+      background: color-mix(in srgb, var(--quiet) 20%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+  }
+}
+
+// The credits are required, but should not be the brightest thing on the page.
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--back) 80%, transparent);
+  color: var(--quiet);
+  font-family: var(--font);
+
+  a {
+    color: inherit;
+  }
+
+  .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}
+
+.maplibregl-map :is(canvas, summary, a):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+// Above the dark edge behind the list.
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  z-index: 3;
+}
+
+// A place that leaves the map fades out as a copy of its dot. MapLibre moves the element, so what
+// can be seen is inside it.
+.old-place {
+  pointer-events: none;
+
+  &::before {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    border-radius: 50%;
+    background: var(--color);
+    animation: old-place 2s ease-in both;
+    content: '';
+  }
+}
+
+@keyframes old-place {
+  from {
+    opacity: var(--opacity);
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+// A new place lights up once.
+.new-place {
+  // A single edit is only a small spark. It is warmer than the dot that it leaves behind, because
+  // cream looks grey when it is see-through.
+  --size: 1.75rem;
+  --color: #ffc65c;
+
+  pointer-events: none;
+
+  &.in-trail {
+    --size: 6rem;
+  }
+
+  &::before {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    border-radius: 50%;
+    background: radial-gradient(
+      circle closest-side,
+      #fffaf0 0 8%,
+      var(--color) 15%,
+      color-mix(in srgb, var(--color) 40%, transparent) 32%,
+      color-mix(in srgb, var(--color) 12%, transparent) 60%,
+      transparent
+    );
+    animation: new-place 2.4s ease-out both;
+    content: '';
+  }
+}
+
+@keyframes new-place {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.35);
+  }
 }

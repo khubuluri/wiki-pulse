@@ -1,14 +1,13 @@
 :host {
   display: block;
-  padding: 1.25rem 0.5rem;
+  padding: 0.75rem 0.5rem;
 }
 
 h2 {
-  margin: 0 0 0.75rem;
-  padding: 0 0.75rem;
-  color: #a3a3ad;
-  font-size: 1rem;
-  font-weight: normal;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--quiet);
+  font: italic 400 1.1rem var(--title-font);
 }
 
 ul {
@@ -17,61 +16,113 @@ ul {
   list-style: none;
 }
 
+p {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--quiet);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
 button {
+  --space: 0.45rem;
+
   position: relative;
+  // Keeps the light behind the text, but in front of the page.
+  isolation: isolate;
   width: 100%;
-  padding: 0.55rem 0.75rem 0.55rem 2.25rem;
+  padding: var(--space) 0.75rem var(--space) 2.3rem;
   border: 0;
-  border-radius: 0.5rem;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 200ms;
 
-  // The colour of the trail on the map.
+  // A dot in the colour of the trail. It turns into a light when the trail is lit, as on the map.
   &::before {
     position: absolute;
-    top: 0.95rem;
-    left: 0.75rem;
-    width: 0.65rem;
-    height: 0.65rem;
+    top: calc(var(--space) + 0.4rem);
+    left: 0.85rem;
+    width: 0.6rem;
+    height: 0.6rem;
     border-radius: 50%;
     background: var(--color);
+    transition: box-shadow var(--fade);
+    content: '';
+  }
+
+  // The light behind a lit line. Only its opacity changes, which browsers can fade cheaply.
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color) 28%, transparent),
+      transparent
+    );
+    opacity: 0;
+    transition: opacity var(--fade);
     content: '';
   }
 
   &.lit {
-    background: rgb(255 255 255 / 8%);
+    &::after {
+      opacity: 1;
+    }
 
     &::before {
-      box-shadow: 0 0 0.6rem 0.2rem var(--color);
+      background: radial-gradient(circle, #fffaf0 0 28%, var(--color) 48%);
+      box-shadow: 0 0 0.6rem 0.15rem var(--color);
     }
+  }
+
+  &:not(.lit) .subject {
+    opacity: 0.78;
   }
 
   &[aria-pressed='true'] {
     outline: 1px solid var(--color);
+    outline-offset: -1px;
   }
 
   &:focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+  }
+
+  // Large enough for a finger.
+  @media (pointer: coarse) {
+    --space: 0.7rem;
   }
 }
 
 .subject {
   display: block;
-  font-size: 1.05rem;
-  line-height: 1.35;
+  font-size: 1.1rem;
+  line-height: 1.25;
+  transition: opacity var(--fade);
 }
 
-.detail {
-  color: #a3a3ad;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
+// For screen readers. The caption on the map shows the details of the lit trail.
+.only-read-out {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-p.detail {
-  margin: 0;
-  padding: 0 0.75rem;
+// Keeps its line until it has faded out. The time is 0 without motion.
+.leaving {
+  animation: leaving calc(var(--fade) * 2.5) ease-in both;
+  pointer-events: none;
+}
+
+@keyframes leaving {
+  to {
+    opacity: 0;
+  }
 }

@@ -10,38 +10,59 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   GeoJSONSource,
   Map as MapLibreMap,
   MapMouseEvent,
+  Marker,
   PaddingOptions,
   getVersion,
   setWorkerUrl,
 } from 'maplibre-gl';
-import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxjs';
+import type { ExpressionSpecification } from 'maplibre-gl';
+import type { Position } from 'geojson';
+import { fromEvent, map as mapTo, merge, skip, startWith, switchMap, timer } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
-import { toBounds, toDots, toLine } from './map-features';
+import { MotionService } from '../../services/motion-service';
+import { PlaybackService } from '../../services/playback-service';
+import { TrailService } from '../../services/trail-service';
+import { toBounds, toDots, toLight } from './map-features';
+import { applyStyle } from './map-style';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+/** Where that style gets land, water, roads and names from. */
+const MAP_SOURCE = 'openmaptiles';
 const DOTS = 'dots';
-const GLOW = 'glow';
-const LINE = 'line';
-const SINGLE_EDIT_COLOR = '#c8ccd4';
+/** Two of them, so that one trail can fade out while the next one fades in. */
+const LIGHTS = ['light-1', 'light-2'] as const;
+type Light = (typeof LIGHTS)[number];
+type Dots = ReturnType<typeof toDots>;
+const SINGLE_EDIT_COLOR = '#f1e6c8';
+/** The radius in pixels and the opacity of a dot, also while another trail is lit. */
+const TRAIL_DOT = { radius: 4, normal: 1, behind: 0.35 };
+const SINGLE_DOT = { radius: 2, normal: 0.45, behind: 0.25 };
 /** How close to a dot, in pixels, counts as pointing at it. */
 const REACH = 6;
-/** What the map shows when it opens, and after a trail is closed. */
-const WORLD: { center: [number, number]; zoom: number } = { center: [0, 20], zoom: 1 };
+/** The part of the world that has to fit on a wide screen, from Alaska's coast to Japan and beyond. */
+const WORLD = { west: -132, east: 156, latitude: 27 };
+/** The width of the whole world at zoom 0. It doubles with each step. */
+const WORLD_PIXELS = 512;
+const MAX_ZOOM = 22;
+/** Trails smaller than this on the screen look like a single light. */
+const ONE_LIGHT_PIXELS = 30;
 /** How long the map takes to fly to a trail and back. */
 const FLIGHT_MS = 3_000;
 /** Street level. Without a limit, places close together would fill the screen with one building. */
 const MAX_TRAIL_ZOOM = 14;
+/** How long a trail takes to light up or go out. The same as --fade in app.ts. */
+const FADE_MS = 700;
 /** How long each trail lights up while nobody touches the map. */
 const HIGHLIGHT_MS = 5_000;
-/** How long after the last touch that starts again. */
-const IDLE_MS = 10_000;
+/** How long after the last touch, or after looking at a trail, that starts again. */
+const IDLE_MS = 20_000;
 
 // angular.json copies this file from the package. The version keeps browsers from using an old copy.
 setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseURI).href);
@@ -58,12 +79,32 @@ export class EditMap {
   readonly turns = input<readonly string[]>([]);
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
+  /** Fills the part of the map that the list does not cover, also while it says nothing. */
+  private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
+  private created: MapLibreMap | undefined;
   /** Set once the map is ready for data. */
   private readonly map = signal<MapLibreMap | undefined>(undefined);
 
+  /** Why there is no map, if so. */
+  protected readonly problem = signal<'unsupported' | 'not loaded' | undefined>(undefined);
+
   private readonly highlight = inject(HighlightService);
+  private readonly motion = inject(MotionService);
+  private readonly playback = inject(PlaybackService);
+  private readonly trailService = inject(TrailService);
+  /** What is on the map. Nothing is new to a map that has just loaded. */
+  private dots: Dots | undefined;
+  /** Every time somebody starts or stops looking at a trail, on the map or in the list. */
+  private readonly looks = merge(
+    ...[this.highlight.hovered, this.highlight.selected].map((trail) =>
+      toObservable(trail).pipe(skip(1)),
+    ),
+  );
   /** Remembered so that it carries on from there after a touch. */
   private lastAutomatic: string | undefined;
+
+  /** Which of the two lights is on, and for whom. */
+  private lit: { light: Light; editor?: string } = { light: LIGHTS[0] };
 
   /** Whether the map is at a trail, instead of showing the world. */
   private isAtTrail = false;
@@ -72,36 +113,152 @@ export class EditMap {
     const destroyRef = inject(DestroyRef);
 
     afterNextRender(() => {
-      const map = new MapLibreMap({
-        container: this.container().nativeElement,
-        style: DARK_STYLE_URL,
-        ...WORLD,
-        // Flies even if the system asks for less motion, until the app has its own switch for it.
-        reduceMotion: false,
-      });
+      const map = this.createMap();
+      this.created = map;
+      this.highlightWhenIdle(map, destroyRef);
+      if (!map) return;
       destroyRef.onDestroy(() => map.remove());
+      map.jumpTo(worldView(map, this.freeWidth()));
+      this.keepClearOfList(map);
+      this.followPointer(map);
 
-      map.on('load', () => {
+      // Before the first picture, so that the map never shows in its original colours.
+      map.on('style.load', () => {
+        applyStyle(map);
         addLayers(map);
-        this.followPointer(map);
-        this.highlightWhenIdle(map, destroyRef);
         this.map.set(map);
       });
+      this.watchLoading(map);
+      fromEvent(window, 'online')
+        .pipe(takeUntilDestroyed(destroyRef))
+        .subscribe(() => {
+          if (this.problem()) this.loadAgain();
+        });
     });
 
     effect(() => {
       const map = this.map();
       const highlighted = this.highlight.trail();
       const dots = toDots(this.places(), this.trails(), highlighted);
-      void map?.getSource<GeoJSONSource>(DOTS)?.setData(dots);
-      void map?.getSource<GeoJSONSource>(LINE)?.setData(toLine(highlighted));
+      if (!map) return;
+      void map.getSource<GeoJSONSource>(DOTS)?.setData(dots);
+      untracked(() => {
+        this.light(map, highlighted);
+        this.showChanges(map, this.dots, dots);
+      });
+      this.dots = dots;
     });
 
     effect(() => {
       const map = this.map();
       const editor = this.highlight.selected();
       // A trail that grows does not move the map.
-      if (map) untracked(() => this.flyTo(map, this.highlight.find(editor)));
+      if (!map) return;
+      untracked(() => {
+        const trail = this.highlight.find(editor);
+        if (trail || this.isAtTrail) this.goTo(map, trail);
+        this.isAtTrail = trail !== undefined;
+      });
+    });
+
+    effect(() => {
+      const map = this.map();
+      const isOn = this.motion.on();
+      // Without motion, the map stops at once when it is let go after dragging.
+      map?.dragPan.enable(isOn ? undefined : { maxSpeed: 0 });
+      // Turned off during a flight, the map is there right away.
+      if (map?.isMoving() && !isOn) {
+        untracked(() => this.goTo(map, this.highlight.find(this.highlight.selected())));
+      }
+    });
+  }
+
+  /** Lets new places light up once, and those that leave fade out. */
+  private showChanges(map: MapLibreMap, before: Dots | undefined, after: Dots): void {
+    // During the opening playback, places come and go everywhere anyway.
+    if (!before || !this.playback.isLive() || !this.motion.on() || document.hidden) return;
+
+    for (const { geometry, properties } of missingFrom(before, after)) {
+      // Many old places can also arrive at once, for example after the computer slept.
+      if (!this.trailService.isNew(properties.placeId)) continue;
+      const element = addAnimated(map, geometry.coordinates, 'new-place');
+      if (!properties.color) continue;
+      element.classList.add('in-trail');
+      element.style.setProperty('--color', properties.color);
+    }
+    for (const { geometry, properties } of missingFrom(after, before)) {
+      const { color, dimmed } = properties;
+      const element = addAnimated(map, geometry.coordinates, 'old-place');
+      const { radius, normal, behind } = color ? TRAIL_DOT : SINGLE_DOT;
+      element.style.setProperty('--size', `${radius * 2}px`);
+      element.style.setProperty('--color', color ?? SINGLE_EDIT_COLOR);
+      element.style.setProperty('--opacity', `${dimmed ? behind : normal}`);
+    }
+  }
+
+  /** Fades from the lit trail to this one, or shows it at once with motion off. */
+  private light(map: MapLibreMap, trail: Trail | undefined): void {
+    if (trail?.editor !== this.lit.editor) {
+      const duration = this.motion.on() ? FADE_MS : 0;
+      const [next] = LIGHTS.filter((light) => light !== this.lit.light);
+      setBrightness(map, this.lit.light, 0, duration);
+      if (trail) setBrightness(map, next, 1, duration);
+      this.lit = { light: next, editor: trail?.editor };
+    }
+    if (trail) void map.getSource<GeoJSONSource>(this.lit.light)?.setData(toLight(trail));
+  }
+
+  private createMap(): MapLibreMap | undefined {
+    try {
+      return new MapLibreMap({
+        container: this.container().nativeElement,
+        style: DARK_STYLE_URL,
+        // The app has its own switch for this.
+        reduceMotion: false,
+      });
+    } catch (error) {
+      console.error(error);
+      this.problem.set('unsupported');
+      return undefined;
+    }
+  }
+
+  /** Without a single tile there is no map. After that, a missing one is only a small gap. */
+  private watchLoading(map: MapLibreMap): void {
+    let hasTiles = false;
+    map.on('sourcedata', ({ sourceId, tile }) => {
+      if (sourceId !== MAP_SOURCE || !tile || hasTiles) return;
+      hasTiles = true;
+      this.problem.set(undefined);
+    });
+    map.on('error', ({ error }) => {
+      console.error(error);
+      if (!hasTiles) this.problem.set('not loaded');
+    });
+  }
+
+  protected loadAgain(): void {
+    this.problem.set(undefined);
+    this.map.set(undefined);
+    this.dots = undefined;
+    this.lit = { light: LIGHTS[0] };
+    this.created?.setStyle(DARK_STYLE_URL, { diff: false });
+  }
+
+  private freeWidth(): number {
+    return this.notice().nativeElement.clientWidth;
+  }
+
+  /** The list moves from below the map to its side when a phone is turned, for example. */
+  private keepClearOfList(map: MapLibreMap): void {
+    const covered = () => map.getContainer().clientWidth - this.freeWidth();
+    let before = covered();
+    map.on('resize', () => {
+      if (covered() === before) return;
+      before = covered();
+      map.jumpTo({ center: map.getCenter(), padding: listPadding(map, this.freeWidth()) });
+      const trail = this.highlight.find(this.highlight.selected());
+      if (trail) this.goTo(map, trail);
     });
   }
 
@@ -116,26 +273,25 @@ export class EditMap {
     map.on('click', (event) => this.highlight.selected.set(this.editorAt(map, event)));
   }
 
-  private flyTo(map: MapLibreMap, trail: Trail | undefined): void {
+  /** Flies to a trail or back to the world, or jumps there with motion off. */
+  private goTo(map: MapLibreMap, trail: Trail | undefined): void {
+    const duration = this.motion.on() ? FLIGHT_MS : 0;
     if (trail) {
-      map.fitBounds(toBounds(trail), {
-        padding: paddingFor(map),
-        maxZoom: MAX_TRAIL_ZOOM,
-        duration: FLIGHT_MS,
-      });
-    } else if (this.isAtTrail) {
-      map.flyTo({ ...WORLD, duration: FLIGHT_MS });
+      const padding = paddingFor(map);
+      map.fitBounds(toBounds(trail), { padding, maxZoom: MAX_TRAIL_ZOOM, duration });
+    } else {
+      map.flyTo({ ...worldView(map, this.freeWidth()), duration });
     }
-    this.isAtTrail = trail !== undefined;
   }
 
-  private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {
+  /** Also without a map: the list and the sentence still show what is lit. */
+  private highlightWhenIdle(map: MapLibreMap | undefined, destroyRef: DestroyRef): void {
     const element = this.container().nativeElement;
     // Not mouse movement: browsers can report it for a mouse that lies still, and pointing at a
     // trail comes before the automatic highlight anyway.
     const touches = ['mousedown', 'touchstart', 'wheel', 'keydown'];
 
-    merge(...touches.map((name) => fromEvent(element, name, { passive: true })))
+    merge(this.looks, ...touches.map((name) => fromEvent(element, name, { passive: true })))
       .pipe(
         mapTo(() => IDLE_MS),
         startWith(0),
@@ -149,9 +305,9 @@ export class EditMap {
       .subscribe(() => this.highlight.automatic.set(this.nextToHighlight(map)));
   }
 
-  private nextToHighlight(map: MapLibreMap): string | undefined {
-    const candidates = this.turns().filter((editor) =>
-      isOnScreen(this.highlight.find(editor), map),
+  private nextToHighlight(map: MapLibreMap | undefined): string | undefined {
+    const candidates = this.turns().filter(
+      (editor) => !map || isOnScreen(this.highlight.find(editor), map, this.freeWidth()),
     );
     const current = candidates.findIndex((editor) => editor === this.lastAutomatic);
     this.lastAutomatic = candidates[(current + 1) % candidates.length];
@@ -159,6 +315,7 @@ export class EditMap {
   }
 
   private editorAt(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): string | undefined {
+    if (!this.map()) return undefined;
     const [dot] = map.queryRenderedFeatures(
       [
         [x - REACH, y - REACH],
@@ -174,46 +331,109 @@ export class EditMap {
   }
 }
 
+/** The dots of one that the other does not have. */
+function missingFrom(old: Dots, dots: Dots): Dots['features'] {
+  const ids = new Set(old.features.map(({ properties }) => properties.placeId));
+  return dots.features.filter(({ properties }) => !ids.has(properties.placeId));
+}
+
+/**
+ * Puts an element on top of the map until its animation in styles.scss ends. Browsers can animate
+ * that without drawing the whole map again for every step.
+ */
+function addAnimated(map: MapLibreMap, at: Position, className: string): HTMLElement {
+  const element = document.createElement('div');
+  element.className = className;
+  element.ariaHidden = 'true';
+  const marker = new Marker({ element }).setLngLat([at[0], at[1]]).addTo(map);
+  element.addEventListener('animationend', () => marker.remove());
+  return element;
+}
+
+/** As far out as needed to see every continent, but not twice. Phones show only a part. */
+function worldView(map: MapLibreMap, width: number) {
+  const { west, east, latitude } = WORLD;
+  const zoom = Math.max(1, Math.log2((width * 360) / (east - west) / WORLD_PIXELS));
+  return {
+    center: [(west + east) / 2, latitude] as [number, number],
+    zoom,
+    padding: listPadding(map, width),
+  };
+}
+
+function listPadding(map: MapLibreMap, freeWidth: number): PaddingOptions {
+  return { top: 0, bottom: 0, left: 0, right: map.getContainer().clientWidth - freeWidth };
+}
+
 /** Keeps the dots of a trail clear of the edges, and of the caption at the bottom. */
 function paddingFor(map: MapLibreMap): PaddingOptions {
   const { clientWidth, clientHeight } = map.getContainer();
-  const top = Math.min(80, clientHeight * 0.15);
+  const top = Math.min(110, clientHeight * 0.15);
   const side = Math.min(80, clientWidth * 0.15);
   return { top, bottom: Math.min(180, clientHeight * 0.45), left: side, right: side };
 }
 
-function isOnScreen(trail: Trail | undefined, map: MapLibreMap): boolean {
-  const { clientWidth, clientHeight } = map.getContainer();
+function isOnScreen(trail: Trail | undefined, map: MapLibreMap, width: number): boolean {
+  const { clientHeight } = map.getContainer();
   return !!trail?.stops.some(({ place }) => {
     const { x, y } = map.project([place.longitude, place.latitude]);
-    return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
+    return x >= 0 && x <= width && y >= 0 && y <= clientHeight;
   });
 }
 
-function addLayers(map: MapLibreMap): void {
-  map.addSource(LINE, { type: 'geojson', data: toLine() });
-  map.addSource(DOTS, { type: 'geojson', data: toDots([], []) });
+/**
+ * Grows with the space between the places of the highlighted trail on the screen, so that places
+ * close together stay separate lights. A trail too small for that shines as one full light.
+ * Everything outside the trail gets the last value.
+ */
+function bySpace(
+  perPixel: number,
+  min: number,
+  max: number,
+  otherwise: ExpressionSpecification | number = max,
+  toValue = (size: ExpressionSpecification | number) => size,
+): ExpressionSpecification {
+  const stops = Array.from({ length: MAX_ZOOM + 1 }, (_, zoom) => {
+    const pixels = WORLD_PIXELS * 2 ** zoom;
+    const separate = ['min', max, ['*', ['get', 'gap'], pixels * perPixel]];
+    const together = ['*', max, ['-', 1, ['*', ['get', 'span'], pixels / ONE_LIGHT_PIXELS]]];
+    const size = ['case', ['has', 'gap'], ['max', min, separate, together], otherwise];
+    return [zoom, toValue(size as ExpressionSpecification)];
+  });
+  return ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as ExpressionSpecification;
+}
 
-  map.addLayer({
-    id: LINE,
-    type: 'line',
-    source: LINE,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.8 },
-  });
-  map.addLayer({
-    id: GLOW,
-    type: 'circle',
-    source: DOTS,
-    filter: ['get', 'highlighted'],
-    paint: {
-      'circle-radius': 18,
-      'circle-color': ['get', 'color'],
-      'circle-opacity': 0.7,
-      // Fades from the centre to the edge, which makes a soft glow.
-      'circle-blur': 1,
-    },
-  });
+function addLayers(map: MapLibreMap): void {
+  map.addSource(DOTS, { type: 'geojson', data: toDots([], []) });
+  for (const light of LIGHTS) {
+    // By default the map leaves out points of a line, which gives the curves corners.
+    map.addSource(light, { type: 'geojson', data: toLight(), tolerance: 0 });
+    map.addLayer({
+      id: `${light}-line`,
+      type: 'line',
+      source: light,
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': bySpace(0.03, 0.5, 0.8, 0.8, withStrength),
+        'line-width': bySpace(0.05, 0.6, 1.4),
+        'line-opacity': 0,
+      },
+    });
+    map.addLayer({
+      id: `${light}-glow`,
+      type: 'circle',
+      source: light,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': bySpace(0.75, 7, 18),
+        'circle-color': bySpace(0.03, 0.3, 0.7, 0.7, withStrength),
+        // Fades from the centre to the edge, which makes a soft glow.
+        'circle-blur': 1,
+        'circle-opacity': 0,
+      },
+    });
+  }
   map.addLayer({
     id: DOTS,
     type: 'circle',
@@ -222,13 +442,54 @@ function addLayers(map: MapLibreMap): void {
     layout: { 'circle-sort-key': ['case', ['get', 'highlighted'], 2, ['has', 'color'], 1, 0] },
     paint: {
       'circle-color': ['case', ['has', 'color'], ['get', 'color'], SINGLE_EDIT_COLOR],
-      'circle-radius': ['case', ['has', 'color'], 4.5, 3],
+      'circle-radius': bySpace(0.3, 2, 6, [
+        'case',
+        ['has', 'color'],
+        TRAIL_DOT.radius,
+        SINGLE_DOT.radius,
+      ]),
       'circle-opacity': [
         'case',
         ['get', 'dimmed'],
-        ['case', ['has', 'color'], 0.25, 0.15],
-        ['case', ['has', 'color'], 1, 0.35],
+        ['case', ['has', 'color'], TRAIL_DOT.behind, SINGLE_DOT.behind],
+        ['case', ['has', 'color'], TRAIL_DOT.normal, SINGLE_DOT.normal],
       ],
     },
   });
+  // The bright centre that turns the dots of the highlighted trail into lights.
+  for (const light of LIGHTS) {
+    map.addLayer({
+      id: `${light}-cores`,
+      type: 'circle',
+      source: light,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': bySpace(0.12, 0.9, 2.4),
+        'circle-color': '#fffaf0',
+        'circle-opacity': 0,
+      },
+    });
+  }
+}
+
+/**
+ * Turns a light up or down. Its opacity is one number for the whole layer, which the graphics card
+ * applies. An opacity per place would have to be worked out again for every step of a fade.
+ */
+function setBrightness(map: MapLibreMap, light: Light, brightness: 0 | 1, duration: number): void {
+  for (const [part, property] of [
+    ['line', 'line-opacity'],
+    ['glow', 'circle-opacity'],
+    ['cores', 'circle-opacity'],
+  ] as const) {
+    map.setPaintProperty(`${light}-${part}`, `${property}-transition`, { duration, delay: 0 });
+    map.setPaintProperty(`${light}-${part}`, property, brightness);
+  }
+}
+
+/** The colour of the trail, as see-through as this. */
+function withStrength(strength: ExpressionSpecification | number): ExpressionSpecification {
+  const color = ['to-rgba', ['to-color', ['get', 'color']]];
+  const [red, green, blue] = [0, 1, 2].map((part) => ['at', part, color]);
+  return ['rgba', red, green, blue, strength] as ExpressionSpecification;
 }

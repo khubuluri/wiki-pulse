@@ -1,9 +1,8 @@
-<h2>Right now, people are editing articles about…</h2>
-
 @if (shown().length > 0) {
+  <h2>Right now, someone is editing articles about…</h2>
   <ul>
     @for (trail of shown(); track trail.editor) {
-      <li>
+      <li animate.leave="leaving">
         <button
           type="button"
           [style.--color]="trail.color"
@@ -16,11 +15,12 @@
           (blur)="highlight.hovered.set(undefined)"
         >
           <span class="subject">{{ trail.text.subject }}</span>
-          <span class="detail">{{ trail.text.detail }}</span>
+          <span class="detail only-read-out">{{ trail.text.detail }}</span>
         </button>
       </li>
     }
   </ul>
 } @else {
-  <p class="detail">Looking for the first trails…</p>
+  <h2 class="only-read-out">Trails</h2>
+  <p role="status">{{ emptyText() }}</p>
 }

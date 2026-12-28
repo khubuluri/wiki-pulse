@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 2 (Sentences) done · next: Phase 3 (Design)
+**Status:** Phase 3 (Design) is done, ready to merge · next: Phase 4
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -10,7 +10,7 @@ Live Wikipedia edits appear on a dark map. When one person edits several places,
 The project should show strong Angular, data handling, design and testing.
 
 ## Decisions and reasons
-- **Browser only, free APIs, nothing saved.** Free to host, and nothing to run or secure.
+- **Browser only, free APIs, no data saved.** Free to host, and nothing to run or secure. The only thing kept, in the visitor's own browser, is whether they turned motion off.
 - **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
 - **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Editing the same place again does not count, for joining or for fading.
 - **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots: in one test, 25 of 232 places. A few real ones, such as a barracks, are lost too. If Wikidata fails, places are shown unchecked.
@@ -95,7 +95,7 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
   - Municipalities are called "towns and villages". Administrative areas without a better name are just "places".
   - Done: tests cover one of each kind of sentence, and every kind has a plural.
   - Check by eye: read 20 real sentences aloud, before anything is built around them. Compare two or three wordings.
-- [x] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, people are editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
+- [x] **2.4 The live list.** It replaces the temporary side panel, under the heading "Right now, someone is editing articles about…". Specific sentences come first, and each has its trail's colour. Sentences grow and leave with their trails, without jumping around while someone reads.
   - Check by eye: watch it for five minutes.
 - [x] **2.5 Connect the list and the map.** Clicking a sentence flies to its trail. Pointing at either one highlights both. The highlighted trail's full sentence appears as a caption on the map.
   - [x] First: the map stopped switching between trails by itself, because any mouse signal paused it, even from a mouse that lay still. Now only clicks, taps, scrolling and keys do.
@@ -110,22 +110,67 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 **Phase 2 is done when** every sentence is true and reads naturally: 20 real ones, read aloud and compared with their places.
 
 ## Phase 3: Design
-- [ ] Visual style: colour, type, glow, and a custom map style
-- [ ] Present long trails better, for example with curved lines
-- [ ] A switch for animations. They are on for everyone until then, so this has to be done before the site is shared. It starts off for visitors whose system asks for less motion
-- [ ] Follow a trail: the line draws itself from place to place while the camera moves along. Short hops glide; long jumps zoom out and back in. Any touch stops it. Reduced motion shows the whole trail at once
-- [ ] Motion: new places appear as small pulses, highlighting fades in softly, and trails that dim gradually, with a reduced-motion version
-- [ ] Mobile layout, keyboard use, and loading, empty and error states
+Branch: `phase-3-design`
 
-**Done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
+- [x] **3.1 Choose a direction.** Several looks of the whole page in the running app, with live data and a temporary switch between them. They differ in colour, type and mood, not only in shades.
+  - Chosen: a calm night atlas. Midnight blue, thin gold coastlines, old lettering, and nothing around it: no grid, no frames, and no names on the view of the world.
+  - Places are plain dots that turn into lights when their trail is lit. Stars, rings and crosses were tried and rejected.
+  - Also tried and removed: a departure board, a green old atlas, and a full star atlas, which was too much at once.
+- [x] **3.2 The page.** The chosen look for the header, the list, the caption and the status label, plus the icon and title of the browser tab. Fonts come with the app, not from another company's server.
+  - The header says how many edits people made in the last 20 minutes, and in how many languages. It is the only place that tells a stranger this is Wikipedia.
+  - Measured: all text has a contrast of at least 5.0 against its background, and WCAG AA asks for 4.5. The weak spot is the caption on top of a bright dot, where only its shadow helps.
+- [x] **3.3 The map.** Our own map style, with fewer borders, roads and labels, so that the trails are the brightest thing on it.
+  - Roads are thin and appear step by step: motorways, then main roads, then streets with their names. Later and fewer looked too empty.
+  - No borders at sea, no railways or footpaths. Only countries are written in capitals.
+  - Names come from OpenStreetMap, so a few look odd. The map service offers only one font.
+  - Check by eye: the world, a country and a street, each with a lit trail.
+- [x] **3.4 The trails.** Curved lines, and a glow that stays clear when many places are close together. Before, 30 towns in one region melted into a single blob.
+  - [x] Curves that always bend to the same side, so there and back are two lines.
+  - [x] Lights and lines that shrink with the space between places. A tiny trail shines as one full light.
+  - [x] New trail colours: the most vivid version of each hue or a lighter one, because darker ones looked dull.
+  - [x] Every line and light decides for itself, so the few places far away from a crowd, and the long lines to them, stay clear. Dropping far places instead would be untrue.
+  - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
+- [x] **3.5 The animation switch.** On by default, and the browser remembers the visitor's choice. It comes before new motion, so that every animation obeys it from the start.
+  - Done: tests cover the default, the remembered choice, blocked storage, and flying to a trail and back.
+- [x] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and places fade out when they leave.
+  - [x] The highlight fades: one trail goes out while the next one lights up, on the map, in the list and in the sentence.
+  - [x] New places light up once, large in a trail and as a small spark for a single edit. Only places edited within the last minute count as new.
+  - [x] Trails take turns again 20 seconds after somebody used the map or looked at a trail, instead of 10.
+  - [x] Trails and single edits fade out once, in about 2 seconds. This replaces ten small steps over the last 3 minutes: dimmed dots look as if they cannot be clicked, and an opened card will keep its dot longer.
+  - Done: processor use is measured before and after, side by side. The page is busy 4.5% of the time instead of 2.7%, and the whole browser uses 34% of one processor core instead of 13%, because the map is drawn again for every step of the highlight's fade. The motion switch turns this off.
+- [x] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
+  - Done: each one was seen in the running app, not only in tests. The map can be loaded again with a button, and does so by itself when the connection returns. Without a map, the list keeps working. The map shows in its own colours from the first moment.
+- [x] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
+  - [x] The list is beside the map when the page is wider than high, and below it when it is upright. Turning a phone keeps the place on the map
+  - [x] Lines are high enough for a finger on touch screens
+  - [x] Tab reaches the trails before the map, Escape closes a chosen trail, and the focus can always be seen
+  - Done: checked at seven screen sizes and in the browser's phone view. A real iPhone comes in Phase 7, because Safari was not tested yet.
 
-## Phase 4: Globe
+**Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
+
+## Phase 4: Follow a trail
+Click any dot, and a card shows a picture, the title and a short summary of the place that was edited. In a trail, next and back move the camera from place to place.
+
+Measured on 199 places of real trails: 94% have a few words in English on Wikidata, 77% have an English article with an introduction, 66% have a picture there, and 6% have no English text at all. So the card has to look good without a picture and without a text.
+
+- [ ] Load the short description, two sentences and a picture for the places of a chosen trail, through the shared request limit
+- [ ] Measure how many single edits have a description, a summary and a picture. The numbers above only cover trails
+- [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
+- [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
+- [ ] Single edits can be reached by keyboard too. Trails already are, through the list, but single edits are only on the map
+- [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
+- [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
+- [ ] A trail that grows while somebody is reading it
+
+**Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
+
+## Phase 5: Globe
 - [ ] Try MapLibre's own globe view before considering another library
 - [ ] Toggle that keeps the same trails and selection
 
 **Done when** switching is smooth on a phone. First thing to drop if time is short.
 
-## Phase 5: Quality
+## Phase 6: Quality
 - [ ] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
 - [ ] Performance budget for loading, smoothness and memory
@@ -133,8 +178,9 @@ Measured on 25 December, on the 40 trails of one hour: 17 had a clear theme and 
 
 **Done when** all checks pass on GitHub.
 
-## Phase 6: Release
+## Phase 7: Release
 - [ ] GitHub Pages
+- [ ] Check by eye on a real iPhone, held both ways: the layout, moving the map with the fingers, and Safari itself. The published page has the secure address that this needs
 - [ ] README with a GIF, the main decisions, known limits, and a link to `docs/IMPROVEMENTS.md`
 
 **Done when** a stranger can open the link and understand it in 10 seconds.

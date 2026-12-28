@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { WikiEdit } from '../models/wiki-edit';
 import { fakeRecentEdits } from '../../testing';
+import { MotionService } from './motion-service';
 import { PlaybackService } from './playback-service';
 
 const NEWEST = Date.parse('2026-12-23T12:00:00Z');
@@ -11,6 +12,7 @@ describe('PlaybackService', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.clear();
     recent = fakeRecentEdits();
     TestBed.configureTestingModule({ providers: [recent.provider] });
     service = TestBed.inject(PlaybackService);
@@ -60,6 +62,30 @@ describe('PlaybackService', () => {
     expect(minutesBeforeNewest()).toBe(25);
     load(NEWEST - 5 * 60_000, NEWEST);
     expect(minutesBeforeNewest()).toBe(20);
+  });
+
+  it('goes live as soon as the edits have loaded when motion is off', () => {
+    TestBed.inject(MotionService).toggle();
+    vi.advanceTimersByTime(3_000);
+    expect(service.isLive()).toBe(false);
+
+    load(NEWEST);
+    vi.advanceTimersByTime(100);
+    expect(service.isLive()).toBe(true);
+  });
+
+  it('ends when motion is turned off, and does not start again', () => {
+    const motion = TestBed.inject(MotionService);
+    load(NEWEST);
+    vi.advanceTimersByTime(3_000);
+    expect(service.isLive()).toBe(false);
+
+    motion.toggle();
+    vi.advanceTimersByTime(100);
+    expect(service.isLive()).toBe(true);
+    motion.toggle();
+    vi.advanceTimersByTime(100);
+    expect(service.isLive()).toBe(true);
   });
 
   it('goes live after ten seconds if nothing loads', () => {

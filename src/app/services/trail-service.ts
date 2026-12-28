@@ -9,7 +9,7 @@ import { ConfirmedPlacesService } from './confirmed-places-service';
 import { EditsService } from './edits-service';
 import { findOldEdits } from './old-edits';
 import { PlaybackService } from './playback-service';
-import { RecentEditsService } from './recent-edits-service';
+import { LOAD_MINUTES, RecentEditsService } from './recent-edits-service';
 import { MAX_GAP_MS, findTrails, isLit } from './trails';
 
 /** With fewer trails than this when the page opens, it is a quiet hour. */
@@ -18,6 +18,8 @@ const MIN_TRAILS = 4;
 const QUIET_KEEP_MS = 35 * 60_000;
 /** Edits are kept in memory this much longer than on the map, in case their place is found late. */
 const SPARE_MS = 10 * 60_000;
+/** An edit counts as new for this long. Checking its place can take a few seconds. */
+const NEW_MS = 60_000;
 
 /** Joins edits with the places they are about, and finds what is happening now. */
 @Injectable({ providedIn: 'root' })
@@ -37,6 +39,12 @@ export class TrailService {
   readonly now = computed(
     () => new Date(this.edits().reduce((newest, { time }) => Math.max(newest, time.getTime()), 0)),
   );
+
+  /** All edits of the last 20 minutes, with or without a place. Older ones are kept for a while. */
+  readonly recentCount = computed(() => {
+    const oldest = this.now().getTime() - LOAD_MINUTES * 60_000;
+    return this.edits().filter(({ time }) => time.getTime() >= oldest).length;
+  });
 
   private readonly editsAtPlaces = computed(() => {
     const placeByArticle = this.placeByArticle();
@@ -109,6 +117,14 @@ export class TrailService {
     toObservable(this.minute)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.forgetOldEdits());
+  }
+
+  /** Whether a place was edited just now, and not only loaded just now. */
+  isNew(placeId: string): boolean {
+    const oldest = this.now().getTime() - NEW_MS;
+    return this.editsAtPlaces().some(
+      ({ place, time }) => place.id === placeId && time.getTime() >= oldest,
+    );
   }
 
   private forgetOldEdits(): void {

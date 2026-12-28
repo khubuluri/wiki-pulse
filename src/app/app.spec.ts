@@ -1,16 +1,20 @@
 import { signal } from '@angular/core';
-import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '../testing';
 import { App } from './app';
 import { DescribedTrail } from './models/described-trail';
 import { DescribedTrailsService } from './services/described-trails-service';
+import { EditFeedService } from './services/edit-feed-service';
 import { HighlightService } from './services/highlight-service';
+import { MotionService } from './services/motion-service';
+import { TrailService } from './services/trail-service';
 
 describe('App', () => {
   let playback: ReturnType<typeof fakePlayback>;
   let recent: ReturnType<typeof fakeRecentEdits>;
 
   beforeEach(() => {
+    localStorage.clear();
     vi.stubGlobal('EventSource', FakeEventSource);
     playback = fakePlayback();
     recent = fakeRecentEdits();
@@ -22,12 +26,19 @@ describe('App', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the count and the trails in words', async () => {
+  it('shows how much is edited, and the trails in words', async () => {
     const trails = signal<readonly DescribedTrail[]>([]);
     TestBed.overrideProvider(DescribedTrailsService, { useValue: { trails } });
     const fixture = TestBed.createComponent(App);
     const page = fixture.nativeElement as HTMLElement;
+    const count = async () => {
+      await fixture.whenStable();
+      return page.querySelector('.count')?.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    expect(await count()).toBe('');
     FakeEventSource.last.sendEdit('Tbilisi');
+    FakeEventSource.last.sendEdit('Batumi');
+    expect(await count()).toBe('2 Wikipedia edits in 11 languages in the last 20 minutes');
     trails.set([
       {
         editor: 'A',
@@ -39,7 +50,6 @@ describe('App', () => {
     ]);
     await fixture.whenStable();
 
-    expect(page.querySelector('header')?.textContent).toContain('Edits received: 1');
     expect(page.querySelector('app-trail-list li')?.textContent).toContain('Churches in Georgia');
   });
 
@@ -79,17 +89,111 @@ describe('App', () => {
       const page = fixture.nativeElement as HTMLElement;
       return page.querySelector('.moment')?.textContent?.replace(/\s+/g, ' ').trim();
     };
-    expect(await label()).toBe('Last 20 minutes');
+    const isLit = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.moment')?.classList.contains('live');
+    expect(await label()).toBe('Loading…');
 
     FakeEventSource.last.send(recentChange({ timestamp: 1 }));
     expect(await label()).toBe('Last 20 minutes · 09:05');
+    FakeEventSource.last.onopen?.();
+    await label();
+    expect(isLit()).toBe(false);
+    FakeEventSource.last.onerror?.();
 
     playback.playhead.set(null);
     expect(await label()).toBe('Reconnecting…');
+    expect(isLit()).toBe(false);
     FakeEventSource.last.onopen?.();
     expect(await label()).toBe('Live');
+    expect(isLit()).toBe(true);
     FakeEventSource.last.onerror?.();
     expect(await label()).toBe('Reconnecting…');
+    expect(isLit()).toBe(false);
+  });
+
+  it('closes the chosen trail with Escape, and does nothing without one', () => {
+    const selected = signal<string | undefined>('A');
+    const set = vi.spyOn(selected, 'set');
+    TestBed.overrideProvider(HighlightService, {
+      useValue: { trail: signal(undefined), selected, hovered: signal(undefined) },
+    });
+    TestBed.createComponent(App);
+    const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    press('a');
+    expect(selected()).toBe('A');
+    press('Escape');
+    expect(selected()).toBeUndefined();
+    press('Escape');
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the trails before the map, for the keyboard', () => {
+    const page = TestBed.createComponent(App).nativeElement as HTMLElement;
+    const parts = [...page.querySelectorAll('main > section')].map(({ ariaLabel }) => ariaLabel);
+    expect(parts).toEqual(['Trails', 'Map of edited articles']);
+  });
+
+  it('has a switch for motion, which says whether it is on', async () => {
+    const fixture = TestBed.createComponent(App);
+    const motion = TestBed.inject(MotionService);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'button[role=switch]',
+    )!;
+    expect(button.textContent?.trim()).toBe('Motion');
+    expect(button.getAttribute('aria-checked')).toBe('true');
+
+    const fade = () => (fixture.nativeElement as HTMLElement).style.getPropertyValue('--fade');
+    expect(fade()).toBe('700ms');
+
+    button.click();
+    await fixture.whenStable();
+    expect(motion.on()).toBe(false);
+    expect(fade()).toBe('0ms');
+    expect(button.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('says why there are no trails', async () => {
+    const places = signal<unknown[]>([]);
+    const trails = signal<unknown[]>([]);
+    TestBed.overrideProvider(DescribedTrailsService, { useValue: { trails: signal([]) } });
+    TestBed.overrideProvider(TrailService, {
+      useValue: {
+        places,
+        trails,
+        now: signal(new Date()),
+        recentCount: signal(0),
+        isQuiet: signal(false),
+      },
+    });
+    playback.playhead.set(new Date());
+    const fixture = TestBed.createComponent(App);
+    const text = () => fixture.componentInstance['emptyText']();
+    TestBed.inject(EditFeedService).edits$.subscribe();
+    const looking = 'Looking for the first trails…';
+    expect(text()).toBe(looking);
+
+    playback.playhead.set(null);
+    expect(text()).toContain('There is no connection to Wikipedia right now.');
+    FakeEventSource.last.onopen?.();
+    expect(text()).toBe(`${looking} This can take a few minutes.`);
+
+    // The edits are loaded, but Wikidata has not said yet which of them are at a place.
+    recent.articleKeys.set(new Set(['en:Tbilisi']));
+    expect(text()).toBe(looking);
+    places.set([{}]);
+    trails.set([{}]);
+    expect(text()).toBe(looking);
+    trails.set([]);
+    expect(text()).toContain('Nobody is working through several places right now.');
+  });
+
+  it('says so when the code of the map cannot be loaded', async () => {
+    const fixture = TestBed.createComponent(App);
+    const [map] = await fixture.getDeferBlocks();
+    await map.render(DeferBlockState.Error);
+    const notice = (fixture.nativeElement as HTMLElement).querySelector('.notice');
+    expect(notice?.textContent).toContain('The map could not be loaded.');
   });
 
   it('says when it is a quiet hour', async () => {

@@ -105,6 +105,33 @@ describe('TrailService', () => {
     expect(titles()[0]).toHaveLength(1);
   });
 
+  it('counts the edits of the last 20 minutes, also those without a place', () => {
+    const start = Date.parse('2026-12-23T10:00:00Z');
+    const sendAt = (minute: number) =>
+      source.send(
+        recentChange({
+          title: `Article ${minute}`,
+          revision: { new: minute + 1 },
+          timestamp: start / 1000 + minute * 60,
+        }),
+      );
+    expect(service.recentCount()).toBe(0);
+    [0, 5, 20].forEach(sendAt);
+    expect(service.recentCount()).toBe(3);
+    sendAt(24);
+    expect(service.recentCount()).toBe(3);
+    sendAt(26);
+    expect(service.recentCount()).toBe(3);
+
+    // While the loaded edits play, the later ones are not counted yet.
+    playback.playhead.set(new Date(start + 6 * 60_000));
+    expect(service.recentCount()).toBe(2);
+    playback.playhead.set(null);
+    // Edits are looked up, but nothing here is a place.
+    findPlaces();
+    expect(service.recentCount()).toBe(3);
+  });
+
   it('gives the map the same lists until something on them changes', () => {
     const send = (title: string, minute: number, revision: number, user = 'A') =>
       source.send(
@@ -288,6 +315,12 @@ describe('TrailService', () => {
       load(...trail);
       expect(service.trails()).toHaveLength(1);
       expect(service.now()).toEqual(new Date(START + 20 * 60_000));
+    });
+
+    it('counts a place as new for a minute after its last edit', () => {
+      load({ at: 0, id: 'Porto' }, { at: 0.5, id: 'Faro' }, { at: 1.5, id: 'Kyoto' });
+      const newOnes = () => service.places().filter((place) => service.isNew(place.id));
+      expect(newOnes().map(({ id }) => id)).toEqual(['Faro', 'Kyoto']);
     });
 
     it('shows a place once, even when articles in two languages are about it', () => {

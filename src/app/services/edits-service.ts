@@ -9,13 +9,9 @@ import { RecentEditsService } from './recent-edits-service';
 export class EditsService {
   private readonly recent = inject(RecentEditsService);
   private readonly live = signal<readonly WikiEdit[]>([]);
-  private readonly forgottenCount = signal(0);
 
   /** In no particular order. An edit that was both loaded and received live appears once. */
   readonly all = computed(() => uniqueById([...this.recent.edits(), ...this.live()]));
-
-  /** Includes the edits that have been forgotten since. */
-  readonly receivedCount = computed(() => this.all().length + this.forgottenCount());
 
   constructor() {
     inject(EditFeedService)
@@ -26,7 +22,6 @@ export class EditsService {
   /** Frees the memory of edits that are no longer needed. */
   forget(ids: ReadonlySet<string>): void {
     if (ids.size === 0) return;
-    this.forgottenCount.update((count) => count + ids.size);
     this.live.update((edits) => edits.filter(({ id }) => !ids.has(id)));
     this.recent.forget(ids);
   }

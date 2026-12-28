@@ -1,70 +1,256 @@
 :host {
+  // How much of the map lies under the list. The map reads this from the size of its notice.
+  --covered: 0px;
+
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  background: #131316;
-  color: #f2f2f5;
+  // On a very low or strongly enlarged page, scrolling is better than a sliver of a map.
+  min-height: 28rem;
+  background: var(--back);
+  color: var(--text);
+  font-family: var(--font);
 }
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 1rem;
-  padding: 0 1rem;
+  gap: 0.4rem 1.25rem;
+  padding: 1.25rem 1.25rem 1rem;
+}
+
+h1 {
+  margin: 0;
+  font: 400 2rem/1 var(--title-font);
+}
+
+// Keeps text readable on top of the map.
+header,
+.caption {
+  text-shadow:
+    0 0 0.4rem var(--back),
+    0 0 1.2rem var(--back),
+    0 0 2rem var(--back);
 }
 
 main {
   display: grid;
   flex: 1;
-  grid-template-columns: 1fr 24rem;
+  grid-template-rows: 1fr 1fr;
   min-height: 0;
-
-  @media (width < 48rem) {
-    grid-template-rows: 1fr 1fr;
-    grid-template-columns: 1fr;
-  }
-}
-
-.panel {
-  overflow-y: auto;
-  scrollbar-color: #44444d transparent;
 }
 
 .map {
   position: relative;
+  grid-row: 1;
 }
 
-.moment {
-  position: absolute;
-  z-index: 1;
-  top: 1rem;
-  left: 1rem;
+.panel {
+  grid-row: 2;
+  overflow-y: auto;
+  scrollbar-color: color-mix(in srgb, var(--quiet) 35%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.moment,
+.count {
   margin: 0;
-  padding: 0.25rem 0.75rem;
-  border-radius: 1rem;
-  background: rgb(0 0 0 / 70%);
-  color: #fff;
+}
+
+.moment,
+.count,
+.motion {
+  color: var(--quiet);
+  font: italic 400 1.05rem var(--title-font);
+}
+
+// Digits of the same width, so that the text beside a changing number stays still.
+.moment,
+.number {
   font-variant-numeric: tabular-nums;
+}
+
+.second-line {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+}
+
+.count {
+  // Keeps its place while the first edits load.
+  min-height: 1.3em;
+  text-wrap: balance;
 }
 
 .caption {
   position: absolute;
   z-index: 1;
-  bottom: 3rem;
-  left: 1rem;
-  max-width: min(32rem, 100% - 4rem);
+  right: 1.25rem;
+  // Above the map credits, which take two lines on a phone.
+  bottom: 4rem;
+  left: 1.25rem;
+  max-width: 30rem;
   margin: 0;
-  padding: 0.75rem 1rem;
-  border-left: 3px solid var(--color);
-  border-radius: 0.25rem;
-  background: rgb(0 0 0 / 70%);
-  font-size: 1.15rem;
-  line-height: 1.4;
+  text-wrap: balance;
+  font: 400 1.2rem/1.25 var(--title-font);
   // The map underneath can still be dragged and clicked.
   pointer-events: none;
+}
 
-  @media (width < 48rem) {
-    bottom: 4rem;
-    font-size: 1rem;
+.fade-in {
+  animation: fade-in var(--fade) ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.motion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  // Easy to hit, without taking more room.
+  margin: -0.6rem;
+  padding: 0.6rem;
+  border: 0;
+  background: none;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -0.3rem;
+  }
+
+  @media (pointer: coarse) {
+    margin: -0.8rem -0.6rem;
+    padding: 0.8rem 0.6rem;
+  }
+
+  // A small switch. Its knob is to the right and bright while motion is on.
+  &::before {
+    box-sizing: border-box;
+    width: 1.7rem;
+    height: 0.95rem;
+    border: 1px solid color-mix(in srgb, var(--quiet) 70%, transparent);
+    border-radius: 1rem;
+    background: radial-gradient(circle at 0.42rem 50%, var(--quiet) 0.22rem, transparent 0.26rem)
+      var(--back);
+    content: '';
+  }
+
+  &[aria-checked='true']::before {
+    border-color: var(--quiet);
+    background-image: radial-gradient(
+      circle at calc(100% - 0.42rem) 50%,
+      #ffe9b0 0.25rem,
+      transparent 0.29rem
+    );
+  }
+}
+
+// Turns into a light when the app is live, like the dots on the map.
+.moment::before {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--quiet) 50%, transparent);
+  content: '';
+}
+
+.moment.live::before {
+  background: #ffe9b0;
+  box-shadow: 0 0 0.5rem 0.1rem #f2b84b;
+}
+
+// Wider than high: the map fills the whole page, and everything else lies on top of it.
+@media (orientation: landscape) and (width >= 35rem) {
+  :host {
+    --list-width: min(26rem, 48vw);
+    // Without the soft edge of the list.
+    --covered: calc(var(--list-width) - 3rem);
+
+    min-height: 0;
+  }
+
+  header {
+    position: absolute;
+    // Above the list, for the switch.
+    z-index: 3;
+    right: var(--covered);
+    left: 0;
+    padding: 1.5rem 2rem;
+    pointer-events: none;
+  }
+
+  // In the corner of the page, above the map credits.
+  .motion {
+    position: fixed;
+    right: 0.85rem;
+    bottom: 3rem;
+  }
+
+  main {
+    display: block;
+  }
+
+  .map {
+    position: absolute;
+    inset: 0;
+  }
+
+  .caption {
+    right: calc(var(--covered) + 1rem);
+    bottom: 2.75rem;
+    left: 2rem;
+    font-size: clamp(1.2rem, 1.75vw, 1.6rem);
+  }
+
+  // The map only gets darker towards the edge.
+  .panel {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: var(--list-width);
+    padding: 1rem 1rem 0 4rem;
+    // Keeps a long list off the switch and the map credits.
+    border-bottom: 4.75rem solid transparent;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--back) 88%, transparent) 5rem
+    );
+  }
+}
+
+// A phone on its side.
+@media (orientation: landscape) and (width >= 35rem) and (height < 30rem) {
+  header {
+    padding: 1rem 1.25rem;
+  }
+
+  .caption {
+    left: 1.25rem;
+  }
+
+  .panel {
+    padding: 0.25rem 0.5rem 0 3rem;
   }
 }

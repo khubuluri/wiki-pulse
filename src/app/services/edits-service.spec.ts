@@ -38,7 +38,7 @@ describe('EditsService', () => {
       }),
     );
 
-  it('counts an edit once when it was both loaded and received live', () => {
+  it('lists an edit once when it was both loaded and received live', () => {
     recent.edits.set([loaded(1), loaded(2)]);
     sendLive(2);
     sendLive(3);
@@ -46,16 +46,11 @@ describe('EditsService', () => {
     expect(service.all().map(({ id }) => id)).toEqual(['en:1', 'en:2', 'en:3']);
   });
 
-  it('forgets loaded and live edits, but still counts them', () => {
+  it('forgets loaded and live edits', () => {
     recent.edits.set([loaded(1), loaded(2)]);
     [2, 3, 4].forEach(sendLive);
-    expect(service.receivedCount()).toBe(4);
 
     service.forget(new Set(['en:1', 'en:2', 'en:3']));
     expect(service.all().map(({ id }) => id)).toEqual(['en:4']);
-    expect(service.receivedCount()).toBe(4);
-
-    sendLive(5);
-    expect(service.receivedCount()).toBe(5);
   });
 });
