@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: load the text and the picture of one place
+**Status:** Phase 4 (Follow a trail) · next task: choose the card's look
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -167,14 +167,19 @@ Branch: `phase-4-cards`
   - The text comes from the English article. Without one, the card shows the introduction of the edited article in its own language, with a note that there is no English article. All 280 places had one of the two. The few English words from Wikidata stand above it.
   - The picture comes from the English article, then from the edited one, without maps, flags and coats of arms. Its credit is a link with the licence to the photo's own page, where the author is named, so that the app shows no usernames. The card also has to look good without a picture.
   - Wikipedia refused some of the requests of this measurement and asked to wait 5 to 42 seconds. So a card loads when it is opened, and not for every dot in advance.
-- [ ] Load the short description, two sentences and a picture for one place, through the shared request limit
-- [ ] Choose the card's look: five designs in the running app, with real places and a temporary switch between them, after looking at how others do it. They follow the look of the map: calm, old lettering, thin gold lines, and nothing around it. Each is also tried without a picture, with a text in another language, and on a phone
+- [x] Load the short description, two sentences and a picture for one place, through the shared request limit
+  - Only when a card is opened. Pointing at a dot loads nothing.
+  - Cards come before the background work, which may use 45 of our 60 requests a minute. Before, some cards waited 10 seconds or more in the first minute. Now the text takes about 0.4 seconds.
+- [ ] Choose the card's look: five designs in the running app, with real places and a temporary switch between them, after looking at how others do it. They follow the look of the map: calm, old lettering, thin gold lines, and nothing around it. Each is also tried without a picture and with a text in another language. For the computer only
 - [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
 - [ ] Single edits can be reached by keyboard too. Trails already are, through the list, but single edits are only on the map
 - [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
 - [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
+  - A starting point for loading, to be measured and changed: the opened place first, then the next 5 as one group, and 5 more when 2 are left. One by one, a trail of 20 places could use up all requests of a minute.
+  - Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
 - [ ] A trail that grows while somebody is reading it
+- [ ] The card on phones. Until then, this phase is designed for the computer
 
 **Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
 

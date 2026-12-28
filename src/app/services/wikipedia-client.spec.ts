@@ -22,8 +22,8 @@ describe('WikipediaClient', () => {
     vi.restoreAllMocks();
   });
 
-  const get = (name: string) =>
-    client.get('en.wikipedia.org', { titles: name }).subscribe({
+  const get = (name: string, priority?: 'visitor') =>
+    client.get('en.wikipedia.org', { titles: name }, priority).subscribe({
       next: () => results.push(`${name} arrived`),
       error: () => results.push(`${name} failed`),
     });
@@ -49,7 +49,7 @@ describe('WikipediaClient', () => {
     ] as const;
 
   it('sends right away, three at once, and the next as soon as one finishes', () => {
-    ['A', 'B', 'C', 'D'].forEach(get);
+    ['A', 'B', 'C', 'D'].forEach((name) => get(name));
 
     const first = sentAfter(0);
     expect(names(first)).toEqual(['A', 'B', 'C']);
@@ -69,11 +69,11 @@ describe('WikipediaClient', () => {
   });
 
   it('sends at most 60 requests in any minute', () => {
-    for (let i = 0; i < 20; i++) get('early');
+    for (let i = 0; i < 20; i++) get('early', 'visitor');
     expect(answerAll()).toBe(20);
 
     vi.advanceTimersByTime(30_000);
-    for (let i = 0; i < 50; i++) get('late');
+    for (let i = 0; i < 50; i++) get('late', 'visitor');
     expect(answerAll()).toBe(40);
 
     // The first 20 are a minute old now, which leaves room for the last 10.
@@ -81,6 +81,32 @@ describe('WikipediaClient', () => {
     expect(answerAll()).toBe(0);
     vi.advanceTimersByTime(1);
     expect(answerAll()).toBe(10);
+  });
+
+  it('keeps 15 of them for the visitor', () => {
+    for (let i = 0; i < 50; i++) get('background');
+    expect(answerAll()).toBe(45);
+    for (let i = 0; i < 20; i++) get('card', 'visitor');
+    expect(answerAll()).toBe(15);
+
+    vi.advanceTimersByTime(60_000);
+    expect(answerAll()).toBe(10);
+  });
+
+  it('lets the visitor pass waiting background requests, but never sends more than three', () => {
+    ['A', 'B', 'C', 'D', 'E', 'F', 'G'].forEach((name) => get(name));
+    const running = sentAfter(0);
+    get('card', 'visitor');
+    expect(sentAfter(0)).toEqual([]);
+
+    running[0].flush({});
+    const second = sentAfter(0);
+    running[1].flush({});
+    const third = sentAfter(0);
+    expect([second, third].map((sent) => sent.length)).toEqual([1, 1]);
+    expect([...names(second), ...names(third)]).toContain('card');
+    [running[2], ...second, ...third].forEach((request) => request.flush({}));
+    expect(answerAll()).toBe(3);
   });
 
   it('pauses every request for as long as Wikipedia asks, then tries again', () => {
@@ -96,8 +122,8 @@ describe('WikipediaClient', () => {
   });
 
   it('asks Wikidata questions within the same limit', () => {
-    for (let i = 0; i < 59; i++) get('page');
-    expect(answerAll()).toBe(59);
+    for (let i = 0; i < 44; i++) get('page');
+    expect(answerAll()).toBe(44);
     ['SELECT 1', 'SELECT 2'].forEach((query) => client.queryWikidata(query).subscribe());
 
     const [first, ...others] = sentAfter(0);
@@ -135,7 +161,7 @@ describe('WikipediaClient', () => {
   });
 
   it('gives up on a request after ten seconds, without holding up the others', () => {
-    ['stuck', 'B', 'C', 'D'].forEach(get);
+    ['stuck', 'B', 'C', 'D'].forEach((name) => get(name));
     const [stuck, ...others] = sentAfter(9_999);
     others.forEach((request) => request.flush({}));
     sentAfter(0)[0].flush({});
@@ -156,7 +182,7 @@ describe('WikipediaClient', () => {
   });
 
   it('does not send a request that was cancelled while it waited', () => {
-    ['A', 'B', 'C'].forEach(get);
+    ['A', 'B', 'C'].forEach((name) => get(name));
     const waiting = get('D');
     waiting.unsubscribe();
 

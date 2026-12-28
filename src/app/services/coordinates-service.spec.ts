@@ -156,9 +156,9 @@ describe('CoordinatesService', () => {
     };
     let article = 0;
 
-    it('never sends more than 60 requests a minute, however many edits arrive', () => {
+    it('never uses more than its share of requests, however many edits arrive', () => {
       requestsInOneMinute(250); // The first minute starts slowly, while titles collect.
-      expect(requestsInOneMinute(250)).toBe(60);
+      expect(requestsInOneMinute(250)).toBe(45);
     });
 
     it('leaves room for other requests while every language is busy', () => {
