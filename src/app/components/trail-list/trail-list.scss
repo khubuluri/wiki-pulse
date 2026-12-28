@@ -25,11 +25,13 @@ p {
 }
 
 button {
+  --space: 0.45rem;
+
   position: relative;
   // Keeps the light behind the text, but in front of the page.
   isolation: isolate;
   width: 100%;
-  padding: 0.45rem 0.75rem 0.45rem 2.3rem;
+  padding: var(--space) 0.75rem var(--space) 2.3rem;
   border: 0;
   background: none;
   color: inherit;
@@ -40,7 +42,7 @@ button {
   // A dot in the colour of the trail. It turns into a light when the trail is lit, as on the map.
   &::before {
     position: absolute;
-    top: 0.85rem;
+    top: calc(var(--space) + 0.4rem);
     left: 0.85rem;
     width: 0.6rem;
     height: 0.6rem;
@@ -88,6 +90,11 @@ button {
   &:focus-visible {
     outline: 2px solid var(--text);
     outline-offset: -2px;
+  }
+
+  // Large enough for a finger.
+  @media (pointer: coarse) {
+    --space: 0.7rem;
   }
 }
 

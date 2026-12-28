@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.8
+**Status:** Phase 3 (Design) · next task: 3.8, the check on a real phone
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -141,7 +141,10 @@ Branch: `phase-3-design`
 - [x] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
   - Done: each one was seen in the running app, not only in tests. The map can be loaded again with a button, and does so by itself when the connection returns. Without a map, the list keeps working. The map shows in its own colours from the first moment.
 - [ ] **3.8 Phone and keyboard.** A layout made for phones, and everything reachable by keyboard in a sensible order.
-  - Check by eye: on a real phone, held both ways.
+  - [x] The list is beside the map when the page is wider than high, and below it when it is upright. Turning a phone keeps the place on the map
+  - [x] Lines are high enough for a finger on touch screens
+  - [x] Tab reaches the trails before the map, Escape closes a chosen trail, and the focus can always be seen
+  - [ ] Check by eye: on a real phone, held both ways
 
 **Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
 
@@ -154,6 +157,7 @@ Measured on 199 places of real trails: 94% have a few words in English on Wikida
 - [ ] Measure how many single edits have a description, a summary and a picture. The numbers above only cover trails
 - [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
+- [ ] Single edits can be reached by keyboard too. Trails already are, through the list, but single edits are only on the map
 - [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
 - [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
 - [ ] A trail that grows while somebody is reading it

@@ -36,6 +36,10 @@
 </header>
 
 <main>
+  <!-- Before the map, so that the keyboard reaches the trails first. -->
+  <section class="panel" aria-label="Trails">
+    <app-trail-list [trails]="described.trails()" [emptyText]="emptyText()" />
+  </section>
   <section class="map" aria-label="Map of edited articles">
     @defer (on immediate) {
       <app-edit-map [places]="trails.places()" [trails]="trails.trails()" [turns]="turns()" />
@@ -48,8 +52,5 @@
     @for (trail of caption(); track trail.editor) {
       <p class="caption" animate.enter="fade-in">{{ trail.text.sentence }}</p>
     }
-  </section>
-  <section class="panel" aria-label="Trails">
-    <app-trail-list [trails]="described.trails()" [emptyText]="emptyText()" />
   </section>
 </main>

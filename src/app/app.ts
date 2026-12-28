@@ -16,8 +16,11 @@ import { TrailList } from './components/trail-list/trail-list';
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
-  // How long everything on the page takes to fade.
-  host: { '[style.--fade]': "motion.on() ? '700ms' : '0ms'" },
+  // --fade is how long everything on the page takes to fade.
+  host: {
+    '[style.--fade]': "motion.on() ? '700ms' : '0ms'",
+    '(document:keydown.escape)': 'closeTrail()',
+  },
 })
 export class App {
   protected readonly connected = inject(EditFeedService).connected;
@@ -56,4 +59,8 @@ export class App {
     const editor = this.highlight.trail()?.editor;
     return this.described.trails().filter((trail) => trail.editor === editor);
   });
+
+  protected closeTrail(): void {
+    if (this.highlight.selected()) this.highlight.selected.set(undefined);
+  }
 }

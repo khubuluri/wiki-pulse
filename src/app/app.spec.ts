@@ -111,6 +111,28 @@ describe('App', () => {
     expect(isLit()).toBe(false);
   });
 
+  it('closes the chosen trail with Escape, and does nothing without one', () => {
+    const selected = signal<string | undefined>('A');
+    const set = vi.spyOn(selected, 'set');
+    TestBed.overrideProvider(HighlightService, {
+      useValue: { trail: signal(undefined), selected, hovered: signal(undefined) },
+    });
+    TestBed.createComponent(App);
+    const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    press('a');
+    expect(selected()).toBe('A');
+    press('Escape');
+    expect(selected()).toBeUndefined();
+    press('Escape');
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the trails before the map, for the keyboard', () => {
+    const page = TestBed.createComponent(App).nativeElement as HTMLElement;
+    const parts = [...page.querySelectorAll('main > section')].map(({ ariaLabel }) => ariaLabel);
+    expect(parts).toEqual(['Trails', 'Map of edited articles']);
+  });
+
   it('has a switch for motion, which says whether it is on', async () => {
     const fixture = TestBed.createComponent(App);
     const motion = TestBed.inject(MotionService);

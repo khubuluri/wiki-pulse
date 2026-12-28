@@ -1,8 +1,13 @@
 :host {
+  // How much of the map lies under the list. The map reads this from the size of its notice.
+  --covered: 0px;
+
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  // On a very low or strongly enlarged page, scrolling is better than a sliver of a map.
+  min-height: 28rem;
   background: var(--back);
   color: var(--text);
   font-family: var(--font);
@@ -39,9 +44,11 @@ main {
 
 .map {
   position: relative;
+  grid-row: 1;
 }
 
 .panel {
+  grid-row: 2;
   overflow-y: auto;
   scrollbar-color: color-mix(in srgb, var(--quiet) 35%, transparent) transparent;
   scrollbar-width: thin;
@@ -83,10 +90,12 @@ main {
   position: absolute;
   z-index: 1;
   right: 1.25rem;
-  bottom: 3.25rem;
+  // Above the map credits, which take two lines on a phone.
+  bottom: 4rem;
   left: 1.25rem;
   max-width: 30rem;
   margin: 0;
+  text-wrap: balance;
   font: 400 1.2rem/1.25 var(--title-font);
   // The map underneath can still be dragged and clicked.
   pointer-events: none;
@@ -121,8 +130,13 @@ main {
   }
 
   &:focus-visible {
-    outline: 1px solid var(--quiet);
+    outline: 2px solid var(--text);
     outline-offset: -0.3rem;
+  }
+
+  @media (pointer: coarse) {
+    margin: -0.8rem -0.6rem;
+    padding: 0.8rem 0.6rem;
   }
 
   // A small switch. Its knob is to the right and bright while motion is on.
@@ -163,12 +177,22 @@ main {
   box-shadow: 0 0 0.5rem 0.1rem #f2b84b;
 }
 
-// The map fills the whole page, and everything else lies on top of it.
-@media (width >= 48rem) {
+// Wider than high: the map fills the whole page, and everything else lies on top of it.
+@media (orientation: landscape) and (width >= 35rem) {
+  :host {
+    --list-width: min(26rem, 48vw);
+    // Without the soft edge of the list.
+    --covered: calc(var(--list-width) - 3rem);
+
+    min-height: 0;
+  }
+
   header {
     position: absolute;
     // Above the list, for the switch.
     z-index: 3;
+    right: var(--covered);
+    left: 0;
     padding: 1.5rem 2rem;
     pointer-events: none;
   }
@@ -177,7 +201,7 @@ main {
   .motion {
     position: fixed;
     right: 0.85rem;
-    bottom: 2.75rem;
+    bottom: 3rem;
   }
 
   main {
@@ -190,12 +214,13 @@ main {
   }
 
   .caption {
-    bottom: 2.25rem;
+    right: calc(var(--covered) + 1rem);
+    bottom: 2.75rem;
     left: 2rem;
     font-size: clamp(1.2rem, 1.75vw, 1.6rem);
   }
 
-  // The map only gets darker towards the edge. Its width is also in edit-map.ts.
+  // The map only gets darker towards the edge.
   .panel {
     position: absolute;
     z-index: 2;
@@ -203,7 +228,7 @@ main {
     right: 0;
     bottom: 0;
     box-sizing: border-box;
-    width: 26rem;
+    width: var(--list-width);
     padding: 1rem 1rem 0 4rem;
     // Keeps a long list off the switch and the map credits.
     border-bottom: 4.75rem solid transparent;
@@ -212,5 +237,20 @@ main {
       transparent,
       color-mix(in srgb, var(--back) 88%, transparent) 5rem
     );
+  }
+}
+
+// A phone on its side.
+@media (orientation: landscape) and (width >= 35rem) and (height < 30rem) {
+  header {
+    padding: 1rem 1.25rem;
+  }
+
+  .caption {
+    left: 1.25rem;
+  }
+
+  .panel {
+    padding: 0.25rem 0.5rem 0 3rem;
   }
 }

@@ -29,7 +29,8 @@ body {
 // Says in the middle of the map why there is none. The map underneath can still be used.
 .notice {
   position: absolute;
-  inset: 0;
+  // Beside the list, where that lies on top of the map.
+  inset: 0 var(--covered) 0 0;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -65,11 +66,6 @@ body {
       outline-offset: 2px;
     }
   }
-
-  // Beside the list, which lies on top of the map.
-  @media (width >= 48rem) {
-    right: 26rem;
-  }
 }
 
 // The credits are required, but should not be the brightest thing on the page.
@@ -85,6 +81,11 @@ body {
   .maplibregl-ctrl-attrib-button {
     filter: invert(1);
   }
+}
+
+.maplibregl-map :is(canvas, summary, a):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
 }
 
 // Above the dark edge behind the list.

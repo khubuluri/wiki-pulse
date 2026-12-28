@@ -40,6 +40,7 @@ const mapLibre = vi.hoisted(() => {
     fitBounds: vi.fn(),
     flyTo: vi.fn(),
     jumpTo: vi.fn(),
+    getCenter: () => 'the same place',
     isMoving: vi.fn(() => false),
     dragPan: { enable: vi.fn() },
     getStyle: () => ({ layers: [] }),
@@ -87,6 +88,8 @@ describe('EditMap', () => {
   const lit = signal<readonly Trail[]>([]);
   let playback: ReturnType<typeof fakePlayback>;
   let isNew: (placeId: string) => boolean;
+  /** How much of the map lies under the list, in pixels. */
+  let covered: number;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -95,6 +98,11 @@ describe('EditMap', () => {
     mapLibre.markers.length = 0;
     playback = fakePlayback();
     isNew = () => true;
+    covered = 370;
+    // The test environment has no layout, so the notice gets its width from here.
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(
+      () => mapLibre.container.clientWidth - covered,
+    );
     TestBed.configureTestingModule({
       providers: [
         playback.provider,
@@ -468,8 +476,7 @@ describe('EditMap', () => {
   });
 
   describe('the view of the world', () => {
-    const viewOn = (windowWidth: number, clientWidth: number) => {
-      vi.stubGlobal('innerWidth', windowWidth);
+    const viewOn = (clientWidth: number) => {
       mapLibre.container.clientWidth = clientWidth;
       fixture = TestBed.createComponent(EditMap);
       fixture.componentRef.setInput('places', []);
@@ -478,13 +485,12 @@ describe('EditMap', () => {
       return mapLibre.map.jumpTo.mock.lastCall?.[0];
     };
     afterEach(() => {
-      vi.unstubAllGlobals();
       mapLibre.container.clientWidth = 1000;
     });
 
     it('shows every continent once, next to the list', () => {
       for (const width of [1280, 1600, 2560]) {
-        const { zoom, padding } = viewOn(width, width);
+        const { zoom, padding } = viewOn(width);
         expect(padding.right).toBe(370);
         const degrees = ((width - 370) / (512 * 2 ** zoom)) * 360;
         // From Alaska's coast to New Guinea, and never the whole way around.
@@ -493,7 +499,31 @@ describe('EditMap', () => {
     });
 
     it('uses the whole width on phones, without going too far out', () => {
-      expect(viewOn(390, 390)).toMatchObject({ zoom: 1, padding: { right: 0 } });
+      covered = 0;
+      expect(viewOn(390)).toMatchObject({ zoom: 1, padding: { right: 0 } });
+    });
+
+    it('keeps its place when the list moves away from the map, as on a turned phone', async () => {
+      mapLibre.map.jumpTo.mockClear();
+      await fire('resize');
+      expect(mapLibre.map.jumpTo).not.toHaveBeenCalled();
+
+      covered = 0;
+      await fire('resize');
+      await fire('resize');
+      expect(mapLibre.map.jumpTo.mock.calls).toEqual([
+        [{ center: 'the same place', padding: { top: 0, bottom: 0, left: 0, right: 0 } }],
+      ]);
+      expect(mapLibre.map.fitBounds).not.toHaveBeenCalled();
+      expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
+    });
+
+    it('fits a chosen trail in again after that', async () => {
+      await setTrails({ editor: 'A', stops: [{ place: tbilisi, time: new Date() }] });
+      TestBed.inject(HighlightService).selected.set('A');
+      covered = 0;
+      await fire('resize');
+      expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(1);
     });
   });
 

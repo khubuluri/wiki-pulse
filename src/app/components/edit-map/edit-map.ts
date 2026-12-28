@@ -48,9 +48,6 @@ const SINGLE_DOT = { radius: 2, normal: 0.45, behind: 0.25 };
 const REACH = 6;
 /** The part of the world that has to fit on a wide screen, from Alaska's coast to Japan and beyond. */
 const WORLD = { west: -132, east: 156, latitude: 27 };
-/** The same as in app.scss, in pixels. */
-const WIDE_SCREEN = 768;
-const LIST_WIDTH = 370;
 /** The width of the whole world at zoom 0. It doubles with each step. */
 const WORLD_PIXELS = 512;
 const MAX_ZOOM = 22;
@@ -82,6 +79,8 @@ export class EditMap {
   readonly turns = input<readonly string[]>([]);
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
+  /** Fills the part of the map that the list does not cover, also while it says nothing. */
+  private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
   private created: MapLibreMap | undefined;
   /** Set once the map is ready for data. */
   private readonly map = signal<MapLibreMap | undefined>(undefined);
@@ -119,7 +118,8 @@ export class EditMap {
       this.highlightWhenIdle(map, destroyRef);
       if (!map) return;
       destroyRef.onDestroy(() => map.remove());
-      map.jumpTo(worldView(map));
+      map.jumpTo(worldView(map, this.freeWidth()));
+      this.keepClearOfList(map);
       this.followPointer(map);
 
       // Before the first picture, so that the map never shows in its original colours.
@@ -245,6 +245,23 @@ export class EditMap {
     this.created?.setStyle(DARK_STYLE_URL, { diff: false });
   }
 
+  private freeWidth(): number {
+    return this.notice().nativeElement.clientWidth;
+  }
+
+  /** The list moves from below the map to its side when a phone is turned, for example. */
+  private keepClearOfList(map: MapLibreMap): void {
+    const covered = () => map.getContainer().clientWidth - this.freeWidth();
+    let before = covered();
+    map.on('resize', () => {
+      if (covered() === before) return;
+      before = covered();
+      map.jumpTo({ center: map.getCenter(), padding: listPadding(map, this.freeWidth()) });
+      const trail = this.highlight.find(this.highlight.selected());
+      if (trail) this.goTo(map, trail);
+    });
+  }
+
   private followPointer(map: MapLibreMap): void {
     map.on('mousemove', (event) => {
       const editor = this.editorAt(map, event);
@@ -263,7 +280,7 @@ export class EditMap {
       const padding = paddingFor(map);
       map.fitBounds(toBounds(trail), { padding, maxZoom: MAX_TRAIL_ZOOM, duration });
     } else {
-      map.flyTo({ ...worldView(map), duration });
+      map.flyTo({ ...worldView(map, this.freeWidth()), duration });
     }
   }
 
@@ -290,7 +307,7 @@ export class EditMap {
 
   private nextToHighlight(map: MapLibreMap | undefined): string | undefined {
     const candidates = this.turns().filter(
-      (editor) => !map || isOnScreen(this.highlight.find(editor), map),
+      (editor) => !map || isOnScreen(this.highlight.find(editor), map, this.freeWidth()),
     );
     const current = candidates.findIndex((editor) => editor === this.lastAutomatic);
     this.lastAutomatic = candidates[(current + 1) % candidates.length];
@@ -333,22 +350,19 @@ function addAnimated(map: MapLibreMap, at: Position, className: string): HTMLEle
   return element;
 }
 
-/** The part of the map that the list does not cover. It only lies on the map on wide screens. */
-function freeWidth(map: MapLibreMap): number {
-  const { clientWidth } = map.getContainer();
-  return window.innerWidth >= WIDE_SCREEN ? clientWidth - LIST_WIDTH : clientWidth;
-}
-
 /** As far out as needed to see every continent, but not twice. Phones show only a part. */
-function worldView(map: MapLibreMap) {
-  const width = freeWidth(map);
+function worldView(map: MapLibreMap, width: number) {
   const { west, east, latitude } = WORLD;
   const zoom = Math.max(1, Math.log2((width * 360) / (east - west) / WORLD_PIXELS));
   return {
     center: [(west + east) / 2, latitude] as [number, number],
     zoom,
-    padding: { top: 0, bottom: 0, left: 0, right: map.getContainer().clientWidth - width },
+    padding: listPadding(map, width),
   };
+}
+
+function listPadding(map: MapLibreMap, freeWidth: number): PaddingOptions {
+  return { top: 0, bottom: 0, left: 0, right: map.getContainer().clientWidth - freeWidth };
 }
 
 /** Keeps the dots of a trail clear of the edges, and of the caption at the bottom. */
@@ -359,9 +373,8 @@ function paddingFor(map: MapLibreMap): PaddingOptions {
   return { top, bottom: Math.min(180, clientHeight * 0.45), left: side, right: side };
 }
 
-function isOnScreen(trail: Trail | undefined, map: MapLibreMap): boolean {
+function isOnScreen(trail: Trail | undefined, map: MapLibreMap, width: number): boolean {
   const { clientHeight } = map.getContainer();
-  const width = freeWidth(map);
   return !!trail?.stops.some(({ place }) => {
     const { x, y } = map.project([place.longitude, place.latitude]);
     return x >= 0 && x <= width && y >= 0 && y <= clientHeight;
