@@ -5,6 +5,7 @@ import { Map as MapLibreMap } from 'maplibre-gl';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
+import { MotionService } from '../../services/motion-service';
 import { TrailService } from '../../services/trail-service';
 import { EditMap } from './edit-map';
 
@@ -26,6 +27,8 @@ const mapLibre = vi.hoisted(() => {
     fitBounds: vi.fn(),
     flyTo: vi.fn(),
     jumpTo: vi.fn(),
+    isMoving: vi.fn(() => false),
+    dragPan: { enable: vi.fn() },
     getStyle: () => ({ layers: [] }),
     remove: vi.fn(),
   };
@@ -54,6 +57,7 @@ describe('EditMap', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [{ provide: TrailService, useValue: { trails: lit } }],
     });
@@ -254,6 +258,57 @@ describe('EditMap', () => {
       selected.set('A');
       await fixture.whenStable();
       expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(2);
+    });
+
+    describe('without motion', () => {
+      const toggle = async () => {
+        TestBed.inject(MotionService).toggle();
+        await fixture.whenStable();
+      };
+      const select = async (editor?: string) => {
+        TestBed.inject(HighlightService).selected.set(editor);
+        await fixture.whenStable();
+      };
+      const jump = expect.objectContaining({ duration: 0 });
+      afterEach(() => mapLibre.map.isMoving.mockReturnValue(false));
+
+      it('jumps to a trail and back', async () => {
+        await toggle();
+        await select('A');
+        expect(mapLibre.map.fitBounds.mock.calls).toEqual([[expect.anything(), jump]]);
+        await select();
+        expect(mapLibre.map.flyTo.mock.calls).toEqual([[jump]]);
+      });
+
+      it('does not glide on after dragging', async () => {
+        expect(mapLibre.map.dragPan.enable).toHaveBeenLastCalledWith(undefined);
+        await toggle();
+        expect(mapLibre.map.dragPan.enable).toHaveBeenLastCalledWith({ maxSpeed: 0 });
+        await toggle();
+        expect(mapLibre.map.dragPan.enable).toHaveBeenLastCalledWith(undefined);
+      });
+
+      it('arrives at once when it is turned off during a flight', async () => {
+        mapLibre.map.isMoving.mockReturnValue(true);
+        await select('A');
+        await toggle();
+        expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(2);
+        expect(mapLibre.map.fitBounds).toHaveBeenLastCalledWith(expect.anything(), jump);
+
+        await toggle();
+        await select();
+        await toggle();
+        expect(mapLibre.map.flyTo).toHaveBeenCalledTimes(2);
+        expect(mapLibre.map.flyTo).toHaveBeenLastCalledWith(jump);
+      });
+
+      it('leaves a map that lies still where it is', async () => {
+        await select('A');
+        await toggle();
+        await toggle();
+        expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(1);
+        expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
+      });
     });
 
     it('goes back to the world when the clicked trail disappears', async () => {

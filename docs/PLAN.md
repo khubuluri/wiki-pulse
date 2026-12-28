@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) · next task: 3.5
+**Status:** Phase 3 (Design) · next task: 3.6
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -10,7 +10,7 @@ Live Wikipedia edits appear on a dark map. When one person edits several places,
 The project should show strong Angular, data handling, design and testing.
 
 ## Decisions and reasons
-- **Browser only, free APIs, nothing saved.** Free to host, and nothing to run or secure.
+- **Browser only, free APIs, no data saved.** Free to host, and nothing to run or secure. The only thing kept, in the visitor's own browser, is whether they turned motion off.
 - **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
 - **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Editing the same place again does not count, for joining or for fading.
 - **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots: in one test, 25 of 232 places. A few real ones, such as a barracks, are lost too. If Wikidata fails, places are shown unchecked.
@@ -130,8 +130,8 @@ Branch: `phase-3-design`
   - [x] New trail colours: the most vivid version of each hue or a lighter one, because darker ones looked dull.
   - [x] Every line and light decides for itself, so the few places far away from a crowd, and the long lines to them, stay clear. Dropping far places instead would be untrue.
   - Done: tests cover the curves, also across the Pacific. Check by eye: a trail of 30 places, one of 3, and one across the world.
-- [ ] **3.5 The animation switch.** Starts off for visitors whose system asks for less motion, and on for everyone else. It comes before new motion, so that every animation obeys it from the start.
-  - Done: tests cover both starting positions, and flying to a trail and back.
+- [x] **3.5 The animation switch.** On by default, and the browser remembers the visitor's choice. It comes before new motion, so that every animation obeys it from the start.
+  - Done: tests cover the default, the remembered choice, blocked storage, and flying to a trail and back.
 - [ ] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
   - Done: processor use is measured before and after, side by side.
 - [ ] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.

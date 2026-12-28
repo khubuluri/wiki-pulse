@@ -4,6 +4,7 @@ import { LANGUAGES } from './models/language';
 import { DescribedTrailsService } from './services/described-trails-service';
 import { EditFeedService } from './services/edit-feed-service';
 import { HighlightService } from './services/highlight-service';
+import { MotionService } from './services/motion-service';
 import { PlaybackService } from './services/playback-service';
 import { TrailService } from './services/trail-service';
 import { EditMap } from './components/edit-map/edit-map';
@@ -17,6 +18,7 @@ import { TrailList } from './components/trail-list/trail-list';
 })
 export class App {
   protected readonly connected = inject(EditFeedService).connected;
+  protected readonly motion = inject(MotionService);
   protected readonly playback = inject(PlaybackService);
   protected readonly trails = inject(TrailService);
   protected readonly described = inject(DescribedTrailsService);

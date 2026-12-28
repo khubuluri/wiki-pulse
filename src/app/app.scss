@@ -50,6 +50,11 @@ main {
 .moment,
 .count {
   margin: 0;
+}
+
+.moment,
+.count,
+.motion {
   color: var(--quiet);
   font: italic 400 1.05rem var(--title-font);
 }
@@ -60,8 +65,15 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-.count {
+.second-line {
+  display: flex;
   flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+}
+
+.count {
   // Keeps its place while the first edits load.
   min-height: 1.3em;
   text-wrap: balance;
@@ -78,6 +90,51 @@ main {
   font: 400 1.2rem/1.25 var(--title-font);
   // The map underneath can still be dragged and clicked.
   pointer-events: none;
+}
+
+.motion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  // Easy to hit, without taking more room.
+  margin: -0.6rem;
+  padding: 0.6rem;
+  border: 0;
+  background: none;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--quiet);
+    outline-offset: -0.3rem;
+  }
+
+  // A small switch. Its knob is to the right and bright while motion is on.
+  &::before {
+    box-sizing: border-box;
+    width: 1.7rem;
+    height: 0.95rem;
+    border: 1px solid color-mix(in srgb, var(--quiet) 70%, transparent);
+    border-radius: 1rem;
+    background: radial-gradient(circle at 0.42rem 50%, var(--quiet) 0.22rem, transparent 0.26rem)
+      var(--back);
+    content: '';
+  }
+
+  &[aria-checked='true']::before {
+    border-color: var(--quiet);
+    background-image: radial-gradient(
+      circle at calc(100% - 0.42rem) 50%,
+      #ffe9b0 0.25rem,
+      transparent 0.29rem
+    );
+  }
 }
 
 // Turns into a light when the app is live, like the dots on the map.
@@ -100,9 +157,17 @@ main {
 @media (width >= 48rem) {
   header {
     position: absolute;
-    z-index: 2;
+    // Above the list, for the switch.
+    z-index: 3;
     padding: 1.5rem 2rem;
     pointer-events: none;
+  }
+
+  // In the corner of the page, above the map credits.
+  .motion {
+    position: fixed;
+    right: 0.85rem;
+    bottom: 2.75rem;
   }
 
   main {
@@ -130,8 +195,8 @@ main {
     box-sizing: border-box;
     width: 26rem;
     padding: 1rem 1rem 0 4rem;
-    // Keeps a long list off the map credits.
-    border-bottom: 2.75rem solid transparent;
+    // Keeps a long list off the switch and the map credits.
+    border-bottom: 4.75rem solid transparent;
     background: linear-gradient(
       90deg,
       transparent,

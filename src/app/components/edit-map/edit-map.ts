@@ -24,6 +24,7 @@ import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxj
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
+import { MotionService } from '../../services/motion-service';
 import { toBounds, toDots, toLine } from './map-features';
 import { applyStyle } from './map-style';
 
@@ -73,6 +74,7 @@ export class EditMap {
   private readonly map = signal<MapLibreMap | undefined>(undefined);
 
   private readonly highlight = inject(HighlightService);
+  private readonly motion = inject(MotionService);
   /** Remembered so that it carries on from there after a touch. */
   private lastAutomatic: string | undefined;
 
@@ -86,7 +88,7 @@ export class EditMap {
       const map = new MapLibreMap({
         container: this.container().nativeElement,
         style: DARK_STYLE_URL,
-        // Flies even if the system asks for less motion, until the app has its own switch for it.
+        // The app has its own switch for this.
         reduceMotion: false,
       });
       destroyRef.onDestroy(() => map.remove());
@@ -113,7 +115,23 @@ export class EditMap {
       const map = this.map();
       const editor = this.highlight.selected();
       // A trail that grows does not move the map.
-      if (map) untracked(() => this.flyTo(map, this.highlight.find(editor)));
+      if (!map) return;
+      untracked(() => {
+        const trail = this.highlight.find(editor);
+        if (trail || this.isAtTrail) this.goTo(map, trail);
+        this.isAtTrail = trail !== undefined;
+      });
+    });
+
+    effect(() => {
+      const map = this.map();
+      const isOn = this.motion.on();
+      // Without motion, the map stops at once when it is let go after dragging.
+      map?.dragPan.enable(isOn ? undefined : { maxSpeed: 0 });
+      // Turned off during a flight, the map is there right away.
+      if (map?.isMoving() && !isOn) {
+        untracked(() => this.goTo(map, this.highlight.find(this.highlight.selected())));
+      }
     });
   }
 
@@ -128,17 +146,15 @@ export class EditMap {
     map.on('click', (event) => this.highlight.selected.set(this.editorAt(map, event)));
   }
 
-  private flyTo(map: MapLibreMap, trail: Trail | undefined): void {
+  /** Flies to a trail or back to the world, or jumps there with motion off. */
+  private goTo(map: MapLibreMap, trail: Trail | undefined): void {
+    const duration = this.motion.on() ? FLIGHT_MS : 0;
     if (trail) {
-      map.fitBounds(toBounds(trail), {
-        padding: paddingFor(map),
-        maxZoom: MAX_TRAIL_ZOOM,
-        duration: FLIGHT_MS,
-      });
-    } else if (this.isAtTrail) {
-      map.flyTo({ ...worldView(map), duration: FLIGHT_MS });
+      const padding = paddingFor(map);
+      map.fitBounds(toBounds(trail), { padding, maxZoom: MAX_TRAIL_ZOOM, duration });
+    } else {
+      map.flyTo({ ...worldView(map), duration });
     }
-    this.isAtTrail = trail !== undefined;
   }
 
   private highlightWhenIdle(map: MapLibreMap, destroyRef: DestroyRef): void {

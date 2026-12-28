@@ -5,12 +5,14 @@ import { App } from './app';
 import { DescribedTrail } from './models/described-trail';
 import { DescribedTrailsService } from './services/described-trails-service';
 import { HighlightService } from './services/highlight-service';
+import { MotionService } from './services/motion-service';
 
 describe('App', () => {
   let playback: ReturnType<typeof fakePlayback>;
   let recent: ReturnType<typeof fakeRecentEdits>;
 
   beforeEach(() => {
+    localStorage.clear();
     vi.stubGlobal('EventSource', FakeEventSource);
     playback = fakePlayback();
     recent = fakeRecentEdits();
@@ -105,6 +107,22 @@ describe('App', () => {
     FakeEventSource.last.onerror?.();
     expect(await label()).toBe('Reconnecting…');
     expect(isLit()).toBe(false);
+  });
+
+  it('has a switch for motion, which says whether it is on', async () => {
+    const fixture = TestBed.createComponent(App);
+    const motion = TestBed.inject(MotionService);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'button[role=switch]',
+    )!;
+    expect(button.textContent?.trim()).toBe('Motion');
+    expect(button.getAttribute('aria-checked')).toBe('true');
+
+    button.click();
+    await fixture.whenStable();
+    expect(motion.on()).toBe(false);
+    expect(button.getAttribute('aria-checked')).toBe('false');
   });
 
   it('says when it is a quiet hour', async () => {

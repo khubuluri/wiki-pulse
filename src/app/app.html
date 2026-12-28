@@ -14,12 +14,23 @@
       Live
     }
   </p>
-  <p class="count">
-    @if (trails.recentCount(); as count) {
-      <span class="number">{{ count | number }}</span> Wikipedia edits in
-      {{ languageCount }} languages in the last 20 minutes
-    }
-  </p>
+  <div class="second-line">
+    <p class="count">
+      @if (trails.recentCount(); as count) {
+        <span class="number">{{ count | number }}</span> Wikipedia edits in
+        {{ languageCount }} languages in the last 20 minutes
+      }
+    </p>
+    <button
+      type="button"
+      role="switch"
+      class="motion"
+      [attr.aria-checked]="motion.on()"
+      (click)="motion.toggle()"
+    >
+      Motion
+    </button>
+  </div>
 </header>
 
 <main>
