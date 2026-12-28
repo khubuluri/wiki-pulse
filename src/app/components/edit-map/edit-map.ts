@@ -71,12 +71,16 @@ setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseUR
   selector: 'app-edit-map',
   styleUrl: './edit-map.scss',
   templateUrl: './edit-map.html',
+  host: { '[class.by-keyboard]': 'byKeyboard()', '(focusin)': 'onFocus($event)' },
 })
 export class EditMap {
   readonly places = input.required<readonly Place[]>();
   readonly trails = input.required<readonly Trail[]>();
   /** The editors whose trails light up one after another while nobody touches the map. */
   readonly turns = input<readonly string[]>([]);
+
+  /** After a click, browsers would show the outline as soon as any key is pressed. */
+  protected readonly byKeyboard = signal(false);
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
   /** Fills the part of the map that the list does not cover, also while it says nothing. */
@@ -171,6 +175,10 @@ export class EditMap {
         untracked(() => this.goTo(map, this.highlight.find(this.highlight.selected())));
       }
     });
+  }
+
+  protected onFocus({ target }: FocusEvent): void {
+    this.byKeyboard.set((target as HTMLElement).matches(':focus-visible'));
   }
 
   /** Lets new places light up once, and those that leave fade out. */

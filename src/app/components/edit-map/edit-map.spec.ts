@@ -834,6 +834,21 @@ describe('EditMap', () => {
     });
   });
 
+  it('shows that the map is selected only to those who use the keyboard', async () => {
+    const page = fixture.nativeElement as HTMLElement;
+    const focusBy = async (isKeyboard: boolean) => {
+      const target = document.createElement('canvas');
+      page.append(target);
+      vi.spyOn(target, 'matches').mockReturnValue(isKeyboard);
+      target.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await fixture.whenStable();
+      return page.classList.contains('by-keyboard');
+    };
+    expect(await focusBy(false)).toBe(false);
+    expect(await focusBy(true)).toBe(true);
+    expect(await focusBy(false)).toBe(false);
+  });
+
   it('flies even if the system asks for less motion', () => {
     expect(vi.mocked(MapLibreMap).mock.lastCall?.[0]).toMatchObject({ reduceMotion: false });
   });
