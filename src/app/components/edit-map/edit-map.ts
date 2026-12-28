@@ -10,29 +10,33 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   GeoJSONSource,
   Map as MapLibreMap,
   MapMouseEvent,
+  Marker,
   PaddingOptions,
   getVersion,
   setWorkerUrl,
 } from 'maplibre-gl';
 import type { ExpressionSpecification } from 'maplibre-gl';
-import { fromEvent, map as mapTo, merge, startWith, switchMap, timer } from 'rxjs';
+import { fromEvent, map as mapTo, merge, skip, startWith, switchMap, timer } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
 import { MotionService } from '../../services/motion-service';
-import { toBounds, toDots, toLine } from './map-features';
+import { PlaybackService } from '../../services/playback-service';
+import { TrailService } from '../../services/trail-service';
+import { trailColor } from '../../services/trail-colors';
+import { toBounds, toDots, toLight } from './map-features';
 import { applyStyle } from './map-style';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const DOTS = 'dots';
-const GLOW = 'glow';
-const LINE = 'line';
-const CORES = 'cores';
+/** Two of them, so that one trail can fade out while the next one fades in. */
+const LIGHTS = ['light-1', 'light-2'] as const;
+type Light = (typeof LIGHTS)[number];
 const SINGLE_EDIT_COLOR = '#f1e6c8';
 /** How close to a dot, in pixels, counts as pointing at it. */
 const REACH = 6;
@@ -50,10 +54,12 @@ const ONE_LIGHT_PIXELS = 30;
 const FLIGHT_MS = 3_000;
 /** Street level. Without a limit, places close together would fill the screen with one building. */
 const MAX_TRAIL_ZOOM = 14;
+/** How long a trail takes to light up or go out. The same as --fade in app.ts. */
+const FADE_MS = 700;
 /** How long each trail lights up while nobody touches the map. */
 const HIGHLIGHT_MS = 5_000;
-/** How long after the last touch that starts again. */
-const IDLE_MS = 10_000;
+/** How long after the last touch, or after looking at a trail, that starts again. */
+const IDLE_MS = 20_000;
 
 // angular.json copies this file from the package. The version keeps browsers from using an old copy.
 setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseURI).href);
@@ -75,8 +81,21 @@ export class EditMap {
 
   private readonly highlight = inject(HighlightService);
   private readonly motion = inject(MotionService);
+  private readonly playback = inject(PlaybackService);
+  private readonly trailService = inject(TrailService);
+  /** The places that were on the map before. Nothing is new to a map that has just loaded. */
+  private known: ReadonlySet<string> | undefined;
+  /** Every time somebody starts or stops looking at a trail, on the map or in the list. */
+  private readonly looks = merge(
+    ...[this.highlight.hovered, this.highlight.selected].map((trail) =>
+      toObservable(trail).pipe(skip(1)),
+    ),
+  );
   /** Remembered so that it carries on from there after a touch. */
   private lastAutomatic: string | undefined;
+
+  /** Which of the two lights is on, and for whom. */
+  private lit: { light: Light; editor?: string } = { light: LIGHTS[0] };
 
   /** Whether the map is at a trail, instead of showing the world. */
   private isAtTrail = false;
@@ -108,7 +127,15 @@ export class EditMap {
       const highlighted = this.highlight.trail();
       const dots = toDots(this.places(), this.trails(), highlighted);
       void map?.getSource<GeoJSONSource>(DOTS)?.setData(dots);
-      void map?.getSource<GeoJSONSource>(LINE)?.setData(toLine(highlighted));
+      if (map) untracked(() => this.light(map, highlighted));
+    });
+
+    effect(() => {
+      const map = this.map();
+      const places = this.places();
+      untracked(() => {
+        if (map) this.showNew(map, places);
+      });
     });
 
     effect(() => {
@@ -133,6 +160,48 @@ export class EditMap {
         untracked(() => this.goTo(map, this.highlight.find(this.highlight.selected())));
       }
     });
+  }
+
+  /**
+   * Lets each new place light up once. The light is an element on top of the map, because browsers
+   * can animate that without drawing the whole map again for every step.
+   */
+  private showNew(map: MapLibreMap, places: readonly Place[]): void {
+    const { known } = this;
+    const added = places.filter((place) => known?.has(place.id) === false);
+    this.known = new Set(places.map(({ id }) => id));
+    // During the opening playback, new places are everywhere anyway.
+    if (!this.playback.isLive() || !this.motion.on() || document.hidden) return;
+
+    // Many old places can also arrive at once, for example after the computer slept.
+    for (const { id, longitude, latitude } of added.filter((place) =>
+      this.trailService.isNew(place),
+    )) {
+      const trail = this.trails()
+        .filter(({ stops }) => stops.some(({ place }) => place.id === id))
+        .at(-1);
+      const element = document.createElement('div');
+      element.className = 'new-place';
+      element.ariaHidden = 'true';
+      if (trail) {
+        element.classList.add('in-trail');
+        element.style.setProperty('--color', trailColor(trail.editor));
+      }
+      const marker = new Marker({ element }).setLngLat([longitude, latitude]).addTo(map);
+      element.addEventListener('animationend', () => marker.remove());
+    }
+  }
+
+  /** Fades from the lit trail to this one, or shows it at once with motion off. */
+  private light(map: MapLibreMap, trail: Trail | undefined): void {
+    if (trail?.editor !== this.lit.editor) {
+      const duration = this.motion.on() ? FADE_MS : 0;
+      const [next] = LIGHTS.filter((light) => light !== this.lit.light);
+      setBrightness(map, this.lit.light, 0, duration);
+      if (trail) setBrightness(map, next, 1, duration);
+      this.lit = { light: next, editor: trail?.editor };
+    }
+    if (trail) void map.getSource<GeoJSONSource>(this.lit.light)?.setData(toLight(trail));
   }
 
   private followPointer(map: MapLibreMap): void {
@@ -163,7 +232,7 @@ export class EditMap {
     // trail comes before the automatic highlight anyway.
     const touches = ['mousedown', 'touchstart', 'wheel', 'keydown'];
 
-    merge(...touches.map((name) => fromEvent(element, name, { passive: true })))
+    merge(this.looks, ...touches.map((name) => fromEvent(element, name, { passive: true })))
       .pipe(
         mapTo(() => IDLE_MS),
         startWith(0),
@@ -247,45 +316,49 @@ function bySpace(
   min: number,
   max: number,
   otherwise: ExpressionSpecification | number = max,
+  toValue = (size: ExpressionSpecification | number) => size,
 ): ExpressionSpecification {
   const stops = Array.from({ length: MAX_ZOOM + 1 }, (_, zoom) => {
     const pixels = WORLD_PIXELS * 2 ** zoom;
     const separate = ['min', max, ['*', ['get', 'gap'], pixels * perPixel]];
     const together = ['*', max, ['-', 1, ['*', ['get', 'span'], pixels / ONE_LIGHT_PIXELS]]];
-    return [zoom, ['case', ['has', 'gap'], ['max', min, separate, together], otherwise]];
+    const size = ['case', ['has', 'gap'], ['max', min, separate, together], otherwise];
+    return [zoom, toValue(size as ExpressionSpecification)];
   });
   return ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as ExpressionSpecification;
 }
 
 function addLayers(map: MapLibreMap): void {
-  // By default the map leaves out points of a line, which gives the curves corners.
-  map.addSource(LINE, { type: 'geojson', data: toLine(), tolerance: 0 });
   map.addSource(DOTS, { type: 'geojson', data: toDots([], []) });
-
-  map.addLayer({
-    id: LINE,
-    type: 'line',
-    source: LINE,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: {
-      'line-color': ['get', 'color'],
-      'line-width': bySpace(0.05, 0.6, 1.4),
-      'line-opacity': bySpace(0.03, 0.5, 0.8),
-    },
-  });
-  map.addLayer({
-    id: GLOW,
-    type: 'circle',
-    source: DOTS,
-    filter: ['get', 'highlighted'],
-    paint: {
-      'circle-radius': bySpace(0.75, 7, 18),
-      'circle-color': ['get', 'color'],
-      'circle-opacity': bySpace(0.03, 0.3, 0.7),
-      // Fades from the centre to the edge, which makes a soft glow.
-      'circle-blur': 1,
-    },
-  });
+  for (const light of LIGHTS) {
+    // By default the map leaves out points of a line, which gives the curves corners.
+    map.addSource(light, { type: 'geojson', data: toLight(), tolerance: 0 });
+    map.addLayer({
+      id: `${light}-line`,
+      type: 'line',
+      source: light,
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': bySpace(0.03, 0.5, 0.8, 0.8, withStrength),
+        'line-width': bySpace(0.05, 0.6, 1.4),
+        'line-opacity': 0,
+      },
+    });
+    map.addLayer({
+      id: `${light}-glow`,
+      type: 'circle',
+      source: light,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': bySpace(0.75, 7, 18),
+        'circle-color': bySpace(0.03, 0.3, 0.7, 0.7, withStrength),
+        // Fades from the centre to the edge, which makes a soft glow.
+        'circle-blur': 1,
+        'circle-opacity': 0,
+      },
+    });
+  }
   map.addLayer({
     id: DOTS,
     type: 'circle',
@@ -304,11 +377,39 @@ function addLayers(map: MapLibreMap): void {
     },
   });
   // The bright centre that turns the dots of the highlighted trail into lights.
-  map.addLayer({
-    id: CORES,
-    type: 'circle',
-    source: DOTS,
-    filter: ['get', 'highlighted'],
-    paint: { 'circle-radius': bySpace(0.12, 0.9, 2.4), 'circle-color': '#fffaf0' },
-  });
+  for (const light of LIGHTS) {
+    map.addLayer({
+      id: `${light}-cores`,
+      type: 'circle',
+      source: light,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': bySpace(0.12, 0.9, 2.4),
+        'circle-color': '#fffaf0',
+        'circle-opacity': 0,
+      },
+    });
+  }
+}
+
+/**
+ * Turns a light up or down. Its opacity is one number for the whole layer, which the graphics card
+ * applies. An opacity per place would have to be worked out again for every step of a fade.
+ */
+function setBrightness(map: MapLibreMap, light: Light, brightness: 0 | 1, duration: number): void {
+  for (const [part, property] of [
+    ['line', 'line-opacity'],
+    ['glow', 'circle-opacity'],
+    ['cores', 'circle-opacity'],
+  ] as const) {
+    map.setPaintProperty(`${light}-${part}`, `${property}-transition`, { duration, delay: 0 });
+    map.setPaintProperty(`${light}-${part}`, property, brightness);
+  }
+}
+
+/** The colour of the trail, as see-through as this. */
+function withStrength(strength: ExpressionSpecification | number): ExpressionSpecification {
+  const color = ['to-rgba', ['to-color', ['get', 'color']]];
+  const [red, green, blue] = [0, 1, 2].map((part) => ['at', part, color]);
+  return ['rgba', red, green, blue, strength] as ExpressionSpecification;
 }

@@ -82,6 +82,15 @@ export function toLine(trail?: Trail): FeatureCollection<LineString, LinePropert
   };
 }
 
+/** Everything that shines when a trail is lit: its curves and its places. */
+export function toLight(
+  trail?: Trail,
+): FeatureCollection<LineString | Point, LineProperties | DotProperties> {
+  const places = trail ? trail.stops.map(({ place }) => place) : [];
+  const dots = toDots(places, [], trail);
+  return { type: 'FeatureCollection', features: [...toLine(trail).features, ...dots.features] };
+}
+
 /** The smallest area around a trail, as west, south, east and north. */
 export function toBounds(trail: Trail): [number, number, number, number] {
   const path = pathOf(trail);

@@ -18,6 +18,8 @@ const MIN_TRAILS = 4;
 const QUIET_KEEP_MS = 35 * 60_000;
 /** Edits are kept in memory this much longer than on the map, in case their place is found late. */
 const SPARE_MS = 10 * 60_000;
+/** An edit counts as new for this long. Checking its place can take a few seconds. */
+const NEW_MS = 60_000;
 
 /** Joins edits with the places they are about, and finds what is happening now. */
 @Injectable({ providedIn: 'root' })
@@ -115,6 +117,14 @@ export class TrailService {
     toObservable(this.minute)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.forgetOldEdits());
+  }
+
+  /** Whether a place was edited just now, and not only loaded just now. */
+  isNew({ id }: Place): boolean {
+    const oldest = this.now().getTime() - NEW_MS;
+    return this.editsAtPlaces().some(
+      ({ place, time }) => place.id === id && time.getTime() >= oldest,
+    );
   }
 
   private forgetOldEdits(): void {

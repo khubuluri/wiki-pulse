@@ -15,6 +15,8 @@ import { TrailList } from './components/trail-list/trail-list';
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
+  // How long everything on the page takes to fade.
+  host: { '[style.--fade]': "motion.on() ? '700ms' : '0ms'" },
 })
 export class App {
   protected readonly connected = inject(EditFeedService).connected;
@@ -33,6 +35,6 @@ export class App {
   /** The lit trail in words. */
   protected readonly caption = computed(() => {
     const editor = this.highlight.trail()?.editor;
-    return this.described.trails().find((trail) => trail.editor === editor);
+    return this.described.trails().filter((trail) => trail.editor === editor);
   });
 }

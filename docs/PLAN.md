@@ -133,6 +133,10 @@ Branch: `phase-3-design`
 - [x] **3.5 The animation switch.** On by default, and the browser remembers the visitor's choice. It comes before new motion, so that every animation obeys it from the start.
   - Done: tests cover the default, the remembered choice, blocked storage, and flying to a trail and back.
 - [ ] **3.6 Motion.** New places appear as a small pulse, the highlight fades in softly, and a trail dims gradually before it leaves.
+  - [x] The highlight fades: one trail goes out while the next one lights up, on the map, in the list and in the sentence.
+  - [x] New places light up once, large in a trail and as a small spark for a single edit. Only places edited within the last minute count as new.
+  - [x] Trails take turns again 20 seconds after somebody used the map or looked at a trail, instead of 10.
+  - [ ] A trail dims gradually before it leaves.
   - Done: processor use is measured before and after, side by side.
 - [ ] **3.7 When something is missing.** Clear messages while loading, without any trails, without a connection, and when the map cannot load or the browser cannot draw it.
   - Done: each one was seen in the running app, not only in tests.

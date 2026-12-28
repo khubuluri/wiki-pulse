@@ -38,8 +38,9 @@
     @defer (on immediate) {
       <app-edit-map [places]="trails.places()" [trails]="trails.trails()" [turns]="turns()" />
     }
-    @if (caption(); as trail) {
-      <p class="caption" [style.--color]="trail.color">{{ trail.text.sentence }}</p>
+    <!-- A list of one, so that the next trail gets a new sentence that fades in. -->
+    @for (trail of caption(); track trail.editor) {
+      <p class="caption" animate.enter="fade-in">{{ trail.text.sentence }}</p>
     }
   </section>
   <section class="panel" aria-label="Trails">

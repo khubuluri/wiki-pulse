@@ -6,19 +6,32 @@ import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
 import { MotionService } from '../../services/motion-service';
+import { trailColor } from '../../services/trail-colors';
 import { TrailService } from '../../services/trail-service';
+import { fakePlayback } from '../../../testing';
 import { EditMap } from './edit-map';
 
 // MapLibre needs WebGL, which the test environment does not have.
 const mapLibre = vi.hoisted(() => {
-  const sources = { dots: { setData: vi.fn() }, line: { setData: vi.fn() } };
+  const sources = {
+    dots: { setData: vi.fn() },
+    'light-1': { setData: vi.fn() },
+    'light-2': { setData: vi.fn() },
+  };
+  /** What the map was last told, by layer and property. */
+  const paint: Record<string, unknown> = {};
+  /** The lights of new places that are on the map. */
+  const markers: { element: HTMLElement; at?: number[] }[] = [];
   const canvas = { style: { cursor: '' } };
   const container = { clientWidth: 1000, clientHeight: 1000 };
   const map = {
     on: vi.fn(),
     addSource: vi.fn(),
     addLayer: vi.fn(),
-    getSource: vi.fn((id: 'dots' | 'line') => sources[id]),
+    getSource: vi.fn((id: keyof typeof sources) => sources[id]),
+    setPaintProperty: vi.fn((layer: string, property: string, value: unknown) => {
+      paint[`${layer} ${property}`] = value;
+    }),
     queryRenderedFeatures: vi.fn((): unknown[] => []),
     getCanvas: () => canvas,
     getContainer: () => container,
@@ -32,13 +45,30 @@ const mapLibre = vi.hoisted(() => {
     getStyle: () => ({ layers: [] }),
     remove: vi.fn(),
   };
-  return { sources, map, canvas, container };
+  return { sources, paint, markers, map, canvas, container };
 });
 
 vi.mock('maplibre-gl', () => ({
   Map: vi.fn(function () {
     return mapLibre.map;
   }),
+  Marker: class {
+    private readonly marker: { element: HTMLElement; at?: number[] };
+    constructor({ element }: { element: HTMLElement }) {
+      this.marker = { element };
+    }
+    setLngLat(at: number[]) {
+      this.marker.at = at;
+      return this;
+    }
+    addTo() {
+      mapLibre.markers.push(this.marker);
+      return this;
+    }
+    remove() {
+      mapLibre.markers.splice(mapLibre.markers.indexOf(this.marker), 1);
+    }
+  },
   getVersion: () => 'test',
   setWorkerUrl: vi.fn(),
 }));
@@ -54,12 +84,24 @@ const tbilisi: Place = {
 describe('EditMap', () => {
   let fixture: ComponentFixture<EditMap>;
   const lit = signal<readonly Trail[]>([]);
+  let playback: ReturnType<typeof fakePlayback>;
+  let isNew: (place: Place) => boolean;
 
   beforeEach(async () => {
     vi.clearAllMocks();
     localStorage.clear();
+    for (const key of Object.keys(mapLibre.paint)) delete mapLibre.paint[key];
+    mapLibre.markers.length = 0;
+    playback = fakePlayback();
+    isNew = () => true;
     TestBed.configureTestingModule({
-      providers: [{ provide: TrailService, useValue: { trails: lit } }],
+      providers: [
+        playback.provider,
+        {
+          provide: TrailService,
+          useValue: { trails: lit, isNew: (place: Place) => isNew(place) },
+        },
+      ],
     });
     fixture = TestBed.createComponent(EditMap);
     fixture.componentRef.setInput('places', [tbilisi]);
@@ -86,16 +128,17 @@ describe('EditMap', () => {
     mapLibre.map.queryRenderedFeatures.mockReturnValue(dots);
     return fire('mousemove');
   };
-  const drawn = (source: 'dots' | 'line') =>
+  const drawn = (source: keyof typeof mapLibre.sources) =>
     mapLibre.sources[source].setData.mock.lastCall?.[0].features;
-  /** The longitudes of the places that the line goes through. */
+  const isOn = (light: 'light-1' | 'light-2') => mapLibre.paint[`${light}-line line-opacity`] === 1;
+  /** The longitudes of the places that the line of the lit trail goes through. */
   const line = (): number[] | undefined => {
-    const curves: number[][][] = (drawn('line') ?? []).map(
-      ({ geometry }: { geometry: { coordinates: number[][] } }) => geometry.coordinates,
-    );
-    return curves.length
-      ? [curves[0][0][0], ...curves.map((curve) => curve[curve.length - 1][0])]
-      : undefined;
+    const light = (['light-1', 'light-2'] as const).find(isOn);
+    if (!light) return undefined;
+    const curves: number[][][] = drawn(light)
+      .map(({ geometry }: { geometry: { coordinates: number[][] } }) => geometry.coordinates)
+      .filter(([first]: unknown[]) => Array.isArray(first));
+    return [curves[0][0][0], ...curves.map((curve) => curve[curve.length - 1][0])];
   };
 
   it('draws places found before the map finished loading', async () => {
@@ -109,7 +152,8 @@ describe('EditMap', () => {
   it('keeps every point of the line, so that curves have no corners', async () => {
     await finishLoading();
     const smooth = expect.objectContaining({ tolerance: 0 });
-    expect(mapLibre.map.addSource).toHaveBeenCalledWith('line', smooth);
+    expect(mapLibre.map.addSource).toHaveBeenCalledWith('light-1', smooth);
+    expect(mapLibre.map.addSource).toHaveBeenCalledWith('light-2', smooth);
   });
 
   it('draws new places as they are found', async () => {
@@ -127,8 +171,9 @@ describe('EditMap', () => {
     /** What the map calculates for a lit trail with this space and length, both in pixels. */
     const calculate = (layer: string, property: string, gap: number, span: number, zoom = 5) => {
       const [added] = mapLibre.map.addLayer.mock.calls.find(([{ id }]) => id === layer)!;
-      const spec = { type: 'number' } as StylePropertySpecification;
-      const { result, value } = createExpression(added.paint[property], 'number', spec);
+      const type = property.endsWith('color') ? 'color' : 'number';
+      const spec = { type } as StylePropertySpecification;
+      const { result, value } = createExpression(added.paint[property], type, spec);
       if (result === 'error') throw new Error(value.map(({ message }) => message).join());
       const world = 512 * 2 ** zoom;
       const properties = { gap: gap / world, span: span / world, highlighted: true, color: '#fff' };
@@ -137,11 +182,11 @@ describe('EditMap', () => {
     beforeEach(() => finishLoading());
 
     it('shrinks with the space between places, within limits', () => {
-      expect(calculate('glow', 'circle-radius', 100, 500)).toBeCloseTo(18);
-      expect(calculate('glow', 'circle-radius', 16, 500)).toBeCloseTo(12);
-      expect(calculate('glow', 'circle-radius', 1, 500)).toBeCloseTo(7);
-      expect(calculate('line', 'line-opacity', 100, 500)).toBeCloseTo(0.8);
-      expect(calculate('line', 'line-opacity', 1, 500)).toBeCloseTo(0.5);
+      expect(calculate('light-1-glow', 'circle-radius', 100, 500)).toBeCloseTo(18);
+      expect(calculate('light-1-glow', 'circle-radius', 16, 500)).toBeCloseTo(12);
+      expect(calculate('light-1-glow', 'circle-radius', 1, 500)).toBeCloseTo(7);
+      expect(calculate('light-1-line', 'line-color', 100, 500).a).toBeCloseTo(0.8);
+      expect(calculate('light-1-line', 'line-color', 1, 500).a).toBeCloseTo(0.5);
     });
 
     it('is the same for the same space on the screen, however far out the map is', () => {
@@ -151,8 +196,123 @@ describe('EditMap', () => {
     });
 
     it('shows a tiny trail as one full light', () => {
-      expect(calculate('glow', 'circle-radius', 0, 0)).toBeCloseTo(18);
-      expect(calculate('cores', 'circle-radius', 0, 0)).toBeCloseTo(2.4);
+      expect(calculate('light-1-glow', 'circle-radius', 0, 0)).toBeCloseTo(18);
+      expect(calculate('light-2-cores', 'circle-radius', 0, 0)).toBeCloseTo(2.4);
+    });
+  });
+
+  describe('fading', () => {
+    const at = (id: string, longitude: number) => ({ ...tbilisi, id, longitude });
+    const trail = (editor: string, ...places: Place[]) => ({
+      editor,
+      stops: places.map((place) => ({ place, time: new Date() })),
+    });
+    const point = async (editor?: string) => {
+      TestBed.inject(HighlightService).hovered.set(editor);
+      await fixture.whenStable();
+    };
+    const duration = () => mapLibre.paint['light-1-glow circle-opacity-transition'];
+    beforeEach(async () => {
+      await setTrails(trail('A', at('P', 1), at('L', 2)), trail('B', at('F', 3), at('S', 4)));
+      await finishLoading();
+    });
+
+    it('lets one trail go out while the next one lights up', async () => {
+      await point('A');
+      const [first, second] = isOn('light-1')
+        ? (['light-1', 'light-2'] as const)
+        : (['light-2', 'light-1'] as const);
+      const before = drawn(first);
+
+      await point('B');
+      expect([isOn(first), isOn(second)]).toEqual([false, true]);
+      // The old trail stays where it is while it fades.
+      expect(drawn(first)).toBe(before);
+      for (const part of ['line line', 'glow circle', 'cores circle']) {
+        expect(mapLibre.paint[`${first}-${part}-opacity`]).toBe(0);
+        expect(mapLibre.paint[`${second}-${part}-opacity`]).toBe(1);
+      }
+
+      await point();
+      expect([isOn(first), isOn(second)]).toEqual([false, false]);
+    });
+
+    it('takes a moment, or none without motion', async () => {
+      await point('A');
+      expect(duration()).toEqual({ duration: 700, delay: 0 });
+      TestBed.inject(MotionService).toggle();
+      await point('B');
+      expect(duration()).toEqual({ duration: 0, delay: 0 });
+    });
+
+    it('does not start again when the lit trail grows', async () => {
+      await point('A');
+      mapLibre.map.setPaintProperty.mockClear();
+      await setTrails(trail('A', at('P', 1), at('L', 2), at('F', 3)));
+      expect(line()).toEqual([1, 2, 3]);
+      expect(mapLibre.map.setPaintProperty).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('new places', () => {
+    const batumi = { ...tbilisi, id: 'Q25475', longitude: 41.6 };
+    const kutaisi = { ...tbilisi, id: 'Q172415', longitude: 42.7 };
+    const show = async (...places: Place[]) => {
+      fixture.componentRef.setInput('places', places);
+      await fixture.whenStable();
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('light up once, larger and in its colour when they are in a trail', async () => {
+      await finishLoading();
+      await setTrails({ editor: 'A', stops: [{ place: batumi, time: new Date() }] });
+      await show(tbilisi, batumi, kutaisi);
+
+      const [inTrail, single] = mapLibre.markers;
+      expect(mapLibre.markers.map(({ at }) => at)).toEqual([
+        [41.6, 41.7],
+        [42.7, 41.7],
+      ]);
+      expect(inTrail.element.className).toBe('new-place in-trail');
+      expect(inTrail.element.style.getPropertyValue('--color')).toBe(trailColor('A'));
+      expect(single.element.className).toBe('new-place');
+
+      inTrail.element.dispatchEvent(new Event('animationend'));
+      single.element.dispatchEvent(new Event('animationend'));
+      await show(batumi, tbilisi, kutaisi);
+      expect(mapLibre.markers).toEqual([]);
+    });
+
+    it('do not light up when the map loads after them', async () => {
+      await show(tbilisi, batumi, kutaisi);
+      await finishLoading();
+      expect(mapLibre.markers).toEqual([]);
+    });
+
+    it('do not light up when they are old and only arrive late', async () => {
+      await finishLoading();
+      isNew = ({ id }) => id === kutaisi.id;
+      await show(tbilisi, batumi, kutaisi);
+      expect(mapLibre.markers.map(({ at }) => at)).toEqual([[42.7, 41.7]]);
+    });
+
+    it('do not light up during the opening playback, without motion or in a hidden tab', async () => {
+      await finishLoading();
+      playback.playhead.set(new Date());
+      await show(tbilisi, batumi);
+      playback.playhead.set(null);
+      await show(tbilisi, batumi);
+      expect(mapLibre.markers).toEqual([]);
+
+      TestBed.inject(MotionService).toggle();
+      await show(tbilisi, batumi, kutaisi);
+      TestBed.inject(MotionService).toggle();
+      expect(mapLibre.markers).toEqual([]);
+
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      await show(tbilisi);
+      await show(tbilisi, batumi);
+      expect(mapLibre.markers).toEqual([]);
     });
   });
 
@@ -400,30 +560,47 @@ describe('EditMap', () => {
       expect(line()).toEqual([3, 13]);
     });
 
-    it('stops when the map is touched, and carries on ten seconds later', async () => {
+    it('stops when the map is touched, and carries on 20 seconds later', async () => {
       await start([a, b, c]);
       await touch();
       expect(line()).toBeUndefined();
 
-      await wait(9);
+      await wait(19);
       await touch();
-      await wait(9);
+      await wait(19);
       expect(line()).toBeUndefined();
       await wait(1);
       expect(line()).toEqual([2, 12]);
     });
 
-    it('is not stopped by mouse movement, only covered by the trail being pointed at', async () => {
+    it('is not stopped by mouse movement, but waits after somebody looked at a trail', async () => {
       await start([a, b, c]);
       await touch('mousemove');
       expect(line()).toEqual([1, 11]);
 
       await pointAt(c.stops[0].place);
       expect(line()).toEqual([3, 13]);
-      await wait(5);
+      await wait(25);
       expect(line()).toEqual([3, 13]);
       await pointAt();
-      expect(line()).toEqual([2, 12]);
+      await wait(19);
+      expect(line()).toBeUndefined();
+      await wait(1);
+      expect(line()).toBeDefined();
+    });
+
+    it('waits just as long after a trail in the list was closed', async () => {
+      await start([a, b, c]);
+      const { selected } = TestBed.inject(HighlightService);
+      selected.set('C');
+      await wait(8);
+      expect(line()).toEqual([3, 13]);
+      selected.set(undefined);
+      await wait(0);
+      await wait(19);
+      expect(line()).toBeUndefined();
+      await wait(1);
+      expect(line()).toBeDefined();
     });
 
     it('carries on when a clicked trail has disappeared', async () => {
@@ -432,7 +609,7 @@ describe('EditMap', () => {
       await fire('click');
       await setTrails(b);
       fixture.componentRef.setInput('turns', ['B']);
-      await wait(5);
+      await wait(20);
       expect(line()).toEqual([2, 12]);
     });
 

@@ -1,7 +1,7 @@
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
-import { toBounds, toDots, toLine } from './map-features';
+import { toBounds, toDots, toLight, toLine } from './map-features';
 
 const place = (id: string, longitude: number, latitude = 0): Place => ({
   id,
@@ -147,6 +147,21 @@ describe('the space around places and lines', () => {
     const together = { gap: 0, span: 0 };
     expect(ofDots(place('Church', 5), place('Tower', 5))).toEqual([together, together]);
     expect(ofDots(place('Alone', 5))).toEqual([{ gap: 360, span: 0 }]);
+  });
+});
+
+describe('toLight', () => {
+  it('has the curves and the places of the lit trail, in its colour', () => {
+    const { features } = toLight(trail('A', place('Porto', 0), place('Faro', 1), place('Lima', 2)));
+    const types = features.map(({ geometry }) => geometry.type);
+    expect(types).toEqual(['LineString', 'LineString', 'Point', 'Point', 'Point']);
+    expect(new Set(features.map(({ properties }) => properties.color))).toEqual(
+      new Set([trailColor('A')]),
+    );
+  });
+
+  it('is empty without a trail', () => {
+    expect(toLight().features).toEqual([]);
   });
 });
 

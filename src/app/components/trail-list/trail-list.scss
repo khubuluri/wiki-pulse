@@ -24,6 +24,8 @@ p {
 
 button {
   position: relative;
+  // Keeps the light behind the text, but in front of the page.
+  isolation: isolate;
   width: 100%;
   padding: 0.45rem 0.75rem 0.45rem 2.3rem;
   border: 0;
@@ -42,15 +44,29 @@ button {
     height: 0.6rem;
     border-radius: 50%;
     background: var(--color);
+    transition: box-shadow var(--fade);
     content: '';
   }
 
-  &.lit {
+  // The light behind a lit line. Only its opacity changes, which browsers can fade cheaply.
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
     background: linear-gradient(
       90deg,
       color-mix(in srgb, var(--color) 28%, transparent),
       transparent
     );
+    opacity: 0;
+    transition: opacity var(--fade);
+    content: '';
+  }
+
+  &.lit {
+    &::after {
+      opacity: 1;
+    }
 
     &::before {
       background: radial-gradient(circle, #fffaf0 0 28%, var(--color) 48%);
@@ -77,6 +93,7 @@ button {
   display: block;
   font-size: 1.1rem;
   line-height: 1.25;
+  transition: opacity var(--fade);
 }
 
 // Only read out by screen readers. The caption on the map shows it for the lit trail.

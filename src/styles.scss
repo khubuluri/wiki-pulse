@@ -45,3 +45,52 @@ body {
 .maplibregl-map .maplibregl-ctrl-bottom-right {
   z-index: 3;
 }
+
+// A new place on the map lights up once. MapLibre moves the element, so the light is inside it.
+.new-place {
+  // A single edit is only a small spark. It is warmer than the dot that it leaves behind, because
+  // cream looks grey when it is see-through.
+  --size: 1.75rem;
+  --color: #ffc65c;
+
+  pointer-events: none;
+
+  &.in-trail {
+    --size: 6rem;
+  }
+
+  &::before {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    border-radius: 50%;
+    background: radial-gradient(
+      circle closest-side,
+      #fffaf0 0 8%,
+      var(--color) 15%,
+      color-mix(in srgb, var(--color) 40%, transparent) 32%,
+      color-mix(in srgb, var(--color) 12%, transparent) 60%,
+      transparent
+    );
+    animation: new-place 2.4s ease-out both;
+    content: '';
+  }
+}
+
+@keyframes new-place {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+}

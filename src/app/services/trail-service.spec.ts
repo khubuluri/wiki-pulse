@@ -317,6 +317,12 @@ describe('TrailService', () => {
       expect(service.now()).toEqual(new Date(START + 20 * 60_000));
     });
 
+    it('counts a place as new for a minute after its last edit', () => {
+      load({ at: 0, id: 'Porto' }, { at: 0.5, id: 'Faro' }, { at: 1.5, id: 'Kyoto' });
+      const newOnes = () => service.places().filter((place) => service.isNew(place));
+      expect(newOnes().map(({ id }) => id)).toEqual(['Faro', 'Kyoto']);
+    });
+
     it('shows a place once, even when articles in two languages are about it', () => {
       load({ at: 0, id: 'Q994', title: 'Tbilisi' }, { at: 1, id: 'Q994', title: 'Tiflis' });
       expect(placeIds()).toEqual(['Q994']);

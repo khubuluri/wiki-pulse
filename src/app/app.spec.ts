@@ -119,9 +119,13 @@ describe('App', () => {
     expect(button.textContent?.trim()).toBe('Motion');
     expect(button.getAttribute('aria-checked')).toBe('true');
 
+    const fade = () => (fixture.nativeElement as HTMLElement).style.getPropertyValue('--fade');
+    expect(fade()).toBe('700ms');
+
     button.click();
     await fixture.whenStable();
     expect(motion.on()).toBe(false);
+    expect(fade()).toBe('0ms');
     expect(button.getAttribute('aria-checked')).toBe('false');
   });
 

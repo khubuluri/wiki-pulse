@@ -92,6 +92,16 @@ main {
   pointer-events: none;
 }
 
+.fade-in {
+  animation: fade-in var(--fade) ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .motion {
   display: inline-flex;
   flex: none;
