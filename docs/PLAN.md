@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: two faults in the texts
+**Status:** Phase 4 (Follow a trail) · next task: load the next places of a trail ahead
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -24,6 +24,7 @@ The project should show strong Angular, data handling, design and testing.
 - **Old edits are forgotten.** Once a minute, edits older than 25 minutes are dropped, or 45 in a quiet hour. Edits at places stay while their editor keeps editing places, so a trail is never shortened.
 - **The map is drawn again only when something on it changes.** About 9 in 10 edits are not at a place and change nothing. Skipping them more than halved the processor use.
 - **Kinds and countries come from Wikidata's new query service** (`query-next.wikidata.org`). The old one closes in June 2027. One request of 7 KB covered all 327 places of an hour's trails in 1.4 seconds, where the normal API needs 58 KB for 50 places and gives no names. Its final request limits are announced for January 2027.
+- **A sentence names the smallest area that fits:** a part of a country, a country or two, a region such as the Benelux, then a continent or two. Regions follow the United Nations, with common names added. Parts of countries come from Wikidata, in the same request as the kinds. Where two countries claim a part, neither is named.
 - **Our own list of 95 kinds,** such as church, village and stadium, each with its plural. Wikidata's own names are often unusable in a sentence, such as "single entity of population".
 - **The main branch is `main`.**
 - **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
@@ -178,6 +179,9 @@ Branch: `phase-4-cards`
 - [x] The card for every dot, also for single edits, with the time and the language of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
   - It only moves aside if the card would cover the dot, and back when the card closes, unless the visitor has moved it.
   - Choosing a trail in the list still shows the whole trail first. A button below its sentence opens the first place.
+- [x] Sentences with better places, such as "Schools in Massachusetts, United States" or "Places, mostly in Central Europe", instead of "across 5 countries"
+  - On 124 trails from eight different times, 50 name a part of a country, and 15 a region or a continent. Before, 27 named no country at all.
+  - It costs no extra requests, and the first sentence comes sooner: after about 2.7 seconds instead of 4.2.
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
 - [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
 - [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps

@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Ask Wikidata a faster question](#ask-wikidata-a-faster-question) | 4.2 seconds to the first sentence | 2.7 seconds |
 | [Recover after opening offline](#recover-after-opening-offline) | 28 seconds to the first trails | 3 to 4 seconds |
 | [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 27 towns seen as 1 light | 9 lights |
 | [Keep the trails lighting up](#keep-the-trails-lighting-up) | None lit while the mouse sent signals | A new one every 5 seconds |
@@ -14,6 +15,16 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Ask Wikidata a faster question
+*29 December 2026*
+
+- **Problem:** I wanted sentences to name smaller areas, such as Bavaria instead of Germany. Adding them to the question that the app asks Wikidata about each group of places took 7.8 seconds instead of 2.4.
+- **First idea, dropped:** asking for the areas in a second request. That was fast, but it would have added a request for every group of places, for as long as the page is open.
+- **Cause:** the question named the places once, and then combined several searches. Wikidata probably ran each search over far more entries than those places. The old question had the same fault, so it was slow too.
+- **Fix:** each part of the question names the places itself.
+- **What went wrong on the way:** the first comparison looked even better, but Wikidata had refused every question, and all sentences said "Various places". Angular does not encode semicolons in addresses, and the question was cut off at one. It has none now, and a test keeps it that way.
+- **Result:** with the areas included, most answers take 0.3 to 0.8 seconds instead of about 2.1. In three runs with both versions side by side, the first sentence appeared after 2.6 to 2.8 seconds instead of 4.1 to 4.3. The number of requests stayed the same.
 
 ## Recover after opening offline
 *28 December 2026*

@@ -1,5 +1,6 @@
 import { KINDS } from '../models/kind';
 import { Theme } from '../models/theme';
+import { countryName } from './country-names';
 import { describeTrail } from './sentences';
 
 const MINUTE = 60_000;
@@ -11,9 +12,11 @@ const theme = (
 ): Theme => ({
   kind: KINDS.find(({ one }) => one === kind),
   isKindWhole: true,
-  countries,
-  isCountryWhole: true,
-  countryCount: countries.length,
+  ...(countries.length > 0 && {
+    area: { name: countries.map(countryName).join(' and '), codes: countries },
+  }),
+  isAreaWhole: true,
+  isWorldwide: false,
   ...overrides,
 });
 const subjectOf = (...args: Parameters<typeof theme>) =>
@@ -41,31 +44,30 @@ describe('describeTrail', () => {
     expect(subjectOf('town or village', ['IN'], mixed)).toBe(
       'Towns, villages and other places in India',
     );
-    expect(subjectOf('church', ['FI'], { isCountryWhole: false })).toBe(
-      'Churches, mostly in Finland',
-    );
-    expect(subjectOf(null, ['IT'], { isCountryWhole: false })).toBe('Places, mostly in Italy');
+    expect(subjectOf('church', ['FI'], { isAreaWhole: false })).toBe('Churches, mostly in Finland');
+    expect(subjectOf(null, ['IT'], { isAreaWhole: false })).toBe('Places, mostly in Italy');
   });
 
-  it('names two countries, or counts them', () => {
+  it('names the area, or says that there is none', () => {
     expect(subjectOf('town or village', ['FI', 'NL'])).toBe(
       'Towns and villages in Finland and the Netherlands',
     );
-    expect(subjectOf('stadium', [], { countryCount: 4 })).toBe('Stadiums across 4 countries');
-    expect(subjectOf(null, [], { countryCount: 6 })).toBe('Places across 6 countries');
+    expect(subjectOf('stadium', [], { isWorldwide: true })).toBe('Stadiums around the world');
+    expect(subjectOf(null, [], { isWorldwide: true })).toBe('Places around the world');
   });
 
-  it('does not say where countries are', () => {
-    expect(subjectOf('country', [], { countryCount: 6 })).toBe('Countries');
-    expect(subjectOf('country', [], { countryCount: 6, isKindWhole: false })).toBe(
+  it('says where countries are, but not that they are in themselves', () => {
+    const area = { name: 'West Africa', codes: ['GH', 'ML', 'SN'] };
+    expect(subjectOf('country', [], { area })).toBe('Countries in West Africa');
+    expect(subjectOf('country', ['FI', 'EE'])).toBe('Countries');
+    expect(subjectOf('country', ['FI', 'EE'], { isKindWhole: false })).toBe(
       'Countries and other places',
     );
   });
 
-  it('never says "across 1 country" when it does not know where the rest are', () => {
-    expect(subjectOf('church', [], { countryCount: 1 })).toBe('Churches');
-    expect(subjectOf(null, [], { countryCount: 1 })).toBe('Various places');
-    expect(subjectOf(null, [], { countryCount: 0 })).toBe('Various places');
+  it('claims nothing when it does not know where the places are', () => {
+    expect(subjectOf('church', [])).toBe('Churches');
+    expect(subjectOf(null, [])).toBe('Various places');
   });
 
   it.each([

@@ -19,6 +19,7 @@ const trail = (editor: string, ...minutes: number[]): Trail => ({
 const facts = (kind: string, ...countries: string[]): PlaceFacts => ({
   kinds: KINDS.filter(({ one }) => one === kind),
   countries,
+  parts: [],
 });
 
 describe('DescribedTrailsService', () => {

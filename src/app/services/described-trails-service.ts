@@ -39,8 +39,8 @@ export class DescribedTrailsService {
   }
 }
 
-function rankOf({ kind, countries }: Theme): number {
-  if (kind && !kind.isVague && countries.length > 0) return 0;
+function rankOf({ kind, area }: Theme): number {
+  if (kind && !kind.isVague && area) return 0;
   if (kind) return 1;
-  return countries.length > 0 ? 2 : 3;
+  return area ? 2 : 3;
 }

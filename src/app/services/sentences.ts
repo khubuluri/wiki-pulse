@@ -1,6 +1,5 @@
 import { Theme } from '../models/theme';
 import { TrailText } from '../models/trail-text';
-import { countryName } from './country-names';
 
 const MINUTE_MS = 60_000;
 
@@ -16,15 +15,13 @@ export function describeTrail(theme: Theme, placeCount: number, durationMs: numb
   };
 }
 
-function toSubject({ kind, isKindWhole, countries, isCountryWhole, countryCount }: Theme): string {
+function toSubject({ kind, isKindWhole, area, isAreaWhole, isWorldwide }: Theme): string {
   const what = kind ? (isKindWhole ? kind.many : withOthers(kind.many)) : 'places';
-  // Not "countries across 6 countries".
-  if (kind?.one === 'country') return what;
+  // Not "countries in Finland and Estonia".
+  if (kind?.one === 'country' && area && area.codes.length < 3) return what;
 
-  if (countries.length > 0) {
-    return `${what}${isCountryWhole ? '' : ', mostly'} in ${countries.map(countryName).join(' and ')}`;
-  }
-  if (countryCount > 1) return `${what} across ${countryCount} countries`;
+  if (area) return `${what}${isAreaWhole ? '' : ', mostly'} in ${area.name}`;
+  if (isWorldwide) return `${what} around the world`;
   // Too little is known about where they are.
   return kind ? what : 'various places';
 }

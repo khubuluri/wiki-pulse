@@ -6,7 +6,7 @@ export interface DescribedTrail {
   readonly editor: string;
   readonly color: string;
   readonly text: TrailText;
-  /** How much the text says. 0 is a clear theme in one or two countries, and 3 is neither. */
+  /** How much the text says. 0 is a clear theme in one area, and 3 is neither. */
   readonly rank: number;
   readonly startedAt: Date;
 }

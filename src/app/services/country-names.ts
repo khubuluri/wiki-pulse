@@ -19,3 +19,27 @@ export function countryName(code: string): string {
   const name = NAMES.of(code)?.replace(' & ', ' and ') ?? code;
   return BETTER_NAMES[code] ?? (WITH_THE.has(code) ? `the ${name}` : name);
 }
+
+/** Of parts whose official name is too long for a sentence. */
+const SHORT_NAMES: Readonly<Record<string, string>> = { 'UA-43': 'Crimea' };
+/** The countries of the United Kingdom are known well enough on their own. */
+const KNOWN_ALONE = new Set('GB-ENG GB-NIR GB-SCT GB-WLS'.split(' '));
+const PART_WITH_THE =
+  /^(?!Port of |6th of ).+ of |(Islands|Territory|Territories|Region|District|Republic|Okrug|Azores|Basque Country)$/i;
+
+/** The name of a part of a country, ready to follow "in": Bavaria, or the Canary Islands. */
+export function partName(code: string, name: string): string {
+  const short =
+    SHORT_NAMES[code] ??
+    name
+      // Polish ones are often adjectives: the Masovian Voivodeship is Masovia.
+      .replace(/^.*(?= Voivodeship$)/, (adjective) => adjective.replace(/ian\b/g, 'ia'))
+      .replace(/ (Voivodeship|Department)$/, '');
+  return PART_WITH_THE.test(short) ? `the ${short}` : short;
+}
+
+/** Adds the country, because few people know every part of every country. */
+export function partWithCountry(code: string, name: string): string {
+  if (KNOWN_ALONE.has(code)) return name;
+  return `${name}, ${countryName(code.slice(0, 2)).replace(/^the /, '')}`;
+}
