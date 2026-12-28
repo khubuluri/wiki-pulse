@@ -127,6 +127,16 @@ export class TrailService {
     );
   }
 
+  /** The newest edit of a place that we still know. Its article can be in any language. */
+  lastEdit(placeId: string): Omit<PlacedEdit, 'editor'> | undefined {
+    return this.editsAtPlaces()
+      .filter(({ place }) => place.id === placeId)
+      .reduce<Omit<PlacedEdit, 'editor'> | undefined>(
+        (last, { place, time }) => (last && last.time > time ? last : { place, time }),
+        undefined,
+      );
+  }
+
   private forgetOldEdits(): void {
     const oldest = new Date(this.now().getTime() - this.keepMs() - SPARE_MS);
     const placeByArticle = this.placeByArticle();

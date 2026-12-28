@@ -10,3 +10,6 @@
     }
   }
 </div>
+@if (highlight.opened(); as opened) {
+  <app-place-note [opened]="opened" [dot]="dot()" [freeWidth]="freeWidthNow()" />
+}

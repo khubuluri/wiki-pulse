@@ -2,10 +2,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StylePropertySpecification, createExpression } from '@maplibre/maplibre-gl-style-spec';
 import { Map as MapLibreMap } from 'maplibre-gl';
+import { of } from 'rxjs';
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
 import { MotionService } from '../../services/motion-service';
+import { PlaceDetailsService } from '../../services/place-details-service';
 import { trailColor } from '../../services/trail-colors';
 import { TrailService } from '../../services/trail-service';
 import { fakePlayback } from '../../../testing';
@@ -24,6 +26,7 @@ const mapLibre = vi.hoisted(() => {
   const markers: { element: HTMLElement; at?: number[] }[] = [];
   const canvas = { style: { cursor: '' } };
   const container = { clientWidth: 1000, clientHeight: 1000 };
+  const center = { lng: 0, lat: 0 };
   const map = {
     on: vi.fn(),
     addSource: vi.fn(),
@@ -40,14 +43,16 @@ const mapLibre = vi.hoisted(() => {
     fitBounds: vi.fn(),
     flyTo: vi.fn(),
     jumpTo: vi.fn(),
-    getCenter: () => 'the same place',
+    getCenter: () => center,
+    panBy: vi.fn(),
+    easeTo: vi.fn(),
     isMoving: vi.fn(() => false),
     dragPan: { enable: vi.fn() },
     getStyle: () => ({ layers: [] }),
     setStyle: vi.fn(),
     remove: vi.fn(),
   };
-  return { sources, paint, markers, map, canvas, container };
+  return { sources, paint, markers, map, canvas, container, center };
 });
 
 vi.mock('maplibre-gl', () => ({
@@ -106,9 +111,19 @@ describe('EditMap', () => {
     TestBed.configureTestingModule({
       providers: [
         playback.provider,
+        // What the note says is tested with the note.
+        {
+          provide: PlaceDetailsService,
+          useValue: { load: () => of({ title: '', picture: null }) },
+        },
         {
           provide: TrailService,
-          useValue: { trails: lit, isNew: (placeId: string) => isNew(placeId) },
+          useValue: {
+            trails: lit,
+            isNew: (placeId: string) => isNew(placeId),
+            now: signal(new Date()),
+            lastEdit: () => undefined,
+          },
         },
       ],
     });
@@ -512,7 +527,7 @@ describe('EditMap', () => {
       await fire('resize');
       await fire('resize');
       expect(mapLibre.map.jumpTo.mock.calls).toEqual([
-        [{ center: 'the same place', padding: { top: 0, bottom: 0, left: 0, right: 0 } }],
+        [{ center: mapLibre.center, padding: { top: 0, bottom: 0, left: 0, right: 0 } }],
       ]);
       expect(mapLibre.map.fitBounds).not.toHaveBeenCalled();
       expect(mapLibre.map.flyTo).not.toHaveBeenCalled();
@@ -831,6 +846,190 @@ describe('EditMap', () => {
       await setTrails();
       await wait(5);
       expect(line()).toBeUndefined();
+    });
+  });
+
+  describe('the note', () => {
+    const at = (id: string, longitude: number, latitude = 40) => ({
+      ...tbilisi,
+      id,
+      longitude,
+      latitude,
+    });
+    const [near, far, under] = [at('near', 60), at('far', 80), at('under', 20)];
+    const trail: Trail = {
+      editor: 'A',
+      stops: [near, far].map((place) => ({ place, time: new Date() })),
+    };
+    let highlight: HighlightService;
+    beforeEach(async () => {
+      // Leaves 1070 pixels beside the list.
+      mapLibre.container.clientWidth = 1440;
+      highlight = TestBed.inject(HighlightService);
+      await setTrails(trail);
+      fixture.componentRef.setInput('places', [near, far, under]);
+      await finishLoading();
+    });
+    afterEach(() => {
+      mapLibre.container.clientWidth = 1000;
+    });
+    const note = () => (fixture.nativeElement as HTMLElement).querySelector('app-place-note');
+    const click = async (place?: Place) => {
+      await pointAt(place);
+      await fire('click');
+    };
+    const { map } = mapLibre;
+
+    it('opens with a click on any dot, and closes one step at a time', async () => {
+      await click(far);
+      expect(note()).not.toBeNull();
+      expect(highlight.opened()).toMatchObject({ place: far, editor: 'A' });
+      await click();
+      expect(note()).toBeNull();
+      expect(highlight.selected()).toBe('A');
+      await click();
+      expect(highlight.selected()).toBeUndefined();
+
+      await click(under);
+      expect(highlight.opened()).toMatchObject({ place: under, editor: undefined });
+    });
+
+    it('shows that single edits can be clicked too', async () => {
+      await pointAt(under);
+      expect(mapLibre.canvas.style.cursor).toBe('pointer');
+      await pointAt();
+      expect(mapLibre.canvas.style.cursor).toBe('');
+    });
+
+    it('does not open where there is no room for it', async () => {
+      mapLibre.container.clientWidth = 1000;
+      await pointAt(under);
+      expect(mapLibre.canvas.style.cursor).toBe('');
+      await click(under);
+      expect(note()).toBeNull();
+      await click(far);
+      expect(note()).toBeNull();
+      expect(highlight.selected()).toBe('A');
+    });
+
+    it('flies to the places of a trail, into the middle of the free part', async () => {
+      await click(near);
+      expect(map.fitBounds).not.toHaveBeenCalled();
+      // The hop of 20 degrees would need a zoom of 2.95, which is too far out.
+      const flight = { center: [60, 40], zoom: 5, offset: [192, 0], duration: 1_600 };
+      expect(map.flyTo.mock.calls).toEqual([[flight]]);
+
+      // Off the screen, so it takes longer.
+      const outside = at('outside', 120);
+      await setTrails({ ...trail, stops: [...trail.stops, { place: outside, time: new Date() }] });
+      highlight.open(outside, 'A');
+      await fixture.whenStable();
+      expect(map.flyTo.mock.lastCall?.[0]).toMatchObject({ center: [120, 40], duration: 3_000 });
+      expect(map.flyTo).toHaveBeenCalledTimes(2);
+
+      await click();
+      expect(map.fitBounds).toHaveBeenCalledOnce();
+    });
+
+    it('comes closer to places close together, but not too close', async () => {
+      const zoomFor = async (degrees: number) => {
+        const stops = [near, at('next', 60 + degrees)].map((place) => ({
+          place,
+          time: new Date(),
+        }));
+        await setTrails({ ...trail, stops });
+        highlight.selected.set(undefined);
+        highlight.open(near, 'A');
+        await fixture.whenStable();
+        return map.flyTo.mock.lastCall?.[0].zoom;
+      };
+      // One degree is 1.42 pixels wide at zoom 0, and should be 220.
+      expect(await zoomFor(1)).toBeCloseTo(7.27, 1);
+      expect(await zoomFor(0.001)).toBe(13);
+    });
+
+    it('jumps without motion', async () => {
+      TestBed.inject(MotionService).toggle();
+      await click(near);
+      expect(map.flyTo.mock.lastCall?.[0]).toMatchObject({ center: [60, 40], duration: 0 });
+    });
+
+    it('goes the short way to a place on the other side of the Pacific', async () => {
+      mapLibre.center.lng = 170;
+      highlight.open(at('Los Angeles', -118), 'A');
+      await fixture.whenStable();
+      expect(map.flyTo.mock.lastCall?.[0].center).toEqual([242, 40]);
+      mapLibre.center.lng = 0;
+    });
+
+    describe('about a single edit', () => {
+      it('does not move the map if its dot is clear', async () => {
+        await click(at('clear', 60));
+        highlight.open(at('clear', 60));
+        await fixture.whenStable();
+        await click();
+        expect(map.panBy).not.toHaveBeenCalled();
+        expect(map.easeTo).not.toHaveBeenCalled();
+      });
+
+      it('moves the map aside if it would cover its dot, and back after that', async () => {
+        await click(under);
+        expect(map.flyTo).not.toHaveBeenCalled();
+        // From 200 pixels to 454, which is 70 beside the note.
+        expect(map.panBy.mock.calls).toEqual([[[-254, 0], { duration: 700 }]]);
+        await click();
+        expect(map.easeTo.mock.calls).toEqual([[{ center: mapLibre.center, duration: 700 }]]);
+
+        // Only once.
+        highlight.selected.set(undefined);
+        await fixture.whenStable();
+        expect(map.easeTo).toHaveBeenCalledOnce();
+      });
+
+      it('leaves the map where the visitor moved it', async () => {
+        await click(under);
+        // The map's own move does not count.
+        await fire('movestart', {});
+        await fire('movestart', { originalEvent: new Event('mousemove') });
+        await click();
+        expect(map.easeTo).not.toHaveBeenCalled();
+      });
+
+      it('goes back to the world when it was opened from a trail', async () => {
+        await click(near);
+        map.flyTo.mockClear();
+        await click(at('clear', 60));
+        highlight.open(at('clear', 60));
+        await fixture.whenStable();
+        expect(map.flyTo).not.toHaveBeenCalled();
+        await click();
+        expect(map.flyTo).toHaveBeenCalledOnce();
+      });
+    });
+
+    it('stays joined to its dot while the map moves', async () => {
+      const dot = () => fixture.componentInstance['dot']();
+      await click(near);
+      expect(dot()).toEqual({ x: 600, y: 400 });
+      const before = map.project;
+      map.project = () => ({ x: 700, y: 300 });
+      await fire('move');
+      expect(dot()).toEqual({ x: 700, y: 300 });
+      map.project = before;
+      await click();
+      expect(dot()).toBeUndefined();
+    });
+
+    it('lets no other trail light up while somebody reads it', async () => {
+      vi.useFakeTimers();
+      highlight.open(under);
+      fixture.componentRef.setInput('turns', ['A']);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(highlight.automatic()).toBeUndefined();
+      highlight.stepBack();
+      await vi.advanceTimersByTimeAsync(21_000);
+      expect(highlight.automatic()).toBe('A');
+      vi.useRealTimers();
     });
   });
 

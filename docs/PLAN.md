@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: choose the card's look
+**Status:** Phase 4 (Follow a trail) · next task: two faults in the texts
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -165,20 +165,31 @@ Branch: `phase-4-cards`
 
   - Photos and drawings were told apart by their file names, so those two lines are estimates. An earlier sample of 199 trail places had fewer pictures: 66%, in English articles only.
   - The text comes from the English article. Without one, the card shows the introduction of the edited article in its own language, with a note that there is no English article. All 280 places had one of the two. The few English words from Wikidata stand above it.
-  - The picture comes from the English article, then from the edited one, without maps, flags and coats of arms. Its credit is a link with the licence to the photo's own page, where the author is named, so that the app shows no usernames. The card also has to look good without a picture.
+  - The picture comes from the English article, then from the edited one, without maps, flags and coats of arms. Its credit names the author and the licence, and links to the photo's own page. That is the one exception to the rule about usernames: the authors published their photo under that name, and most licences ask for it. It says nothing about who is editing, and is never stored or logged. The card also has to look good without a picture.
   - Wikipedia refused some of the requests of this measurement and asked to wait 5 to 42 seconds. So a card loads when it is opened, and not for every dot in advance.
 - [x] Load the short description, two sentences and a picture for one place, through the shared request limit
   - Only when a card is opened. Pointing at a dot loads nothing.
   - Cards come before the background work, which may use 45 of our 60 requests a minute. Before, some cards waited 10 seconds or more in the first minute. Now the text takes about 0.4 seconds.
-- [ ] Choose the card's look: five designs in the running app, with real places and a temporary switch between them, after looking at how others do it. They follow the look of the map: calm, old lettering, thin gold lines, and nothing around it. Each is also tried without a picture and with a text in another language. For the computer only
-- [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
+- [x] Choose the card's look: five designs in the running app, with real places and a temporary switch between them, after looking at how others do it. They follow the look of the map: calm, old lettering, thin gold lines, and nothing around it. Each is also tried without a picture and with a text in another language. For the computer only
+  - [x] Where it goes: at the left edge of the map, only as high as its text, and joined to its dot by a thin line. Six rough sketches were compared, and the last two also with real data. Beside the dot, the note covered the middle of the map and changed sides while following a trail. A strip was too plain, a full column too empty, and text on top of a photo cannot be read when the photo is bright.
+  - [x] How it looks: like an entry in the index of an atlas, with a double gold line, the position and a large first letter. The photo stands below the words and fades into the dark, so the words stay still while it loads, and there is no gap without one. Also tried: an engraving, a framed plate, a museum label, and a large photo on top.
+  - Back and Next stand at the top, so that they stay in place however long the text is.
+- [ ] Two faults in the texts: a note such as "for other monasteries, see…" is not a description, and some pronunciations in brackets are still there
+- [x] The card for every dot, also for single edits, with the time and the language of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
+  - It only moves aside if the card would cover the dot, and back when the card closes, unless the visitor has moved it.
+  - Choosing a trail in the list still shows the whole trail first. A button below its sentence opens the first place.
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
-- [ ] Single edits can be reached by keyboard too. Trails already are, through the list, but single edits are only on the map
 - [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
 - [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
+  - The buttons, the arrow keys and the flights are there. Loading ahead is missing: in one check, the first 9 places took 0.5 to 1.5 seconds each, and after that three in a row took more than 4, most likely because of our limit of 60 requests a minute.
   - A starting point for loading, to be measured and changed: the opened place first, then the next 5 as one group, and 5 more when 2 are left. One by one, a trail of 20 places could use up all requests of a minute.
   - Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
 - [ ] A trail that grows while somebody is reading it
+- [ ] Everything works with the keyboard alone, and the focus never gets lost
+  - → also starts a chosen trail, so that one key does the whole trip. While the map itself is selected, → still moves the map. Today, the button that starts a trail comes after the whole list and the map.
+  - Opened by keyboard, the note gets the focus, so that screen readers read it out. Closing it returns to the trail in the list. Today, the focus is lost when the note opens.
+  - Single edits can be reached too. Trails already are, through the list, but single edits are only on the map.
+  - No shortcuts with letters. They get in the way of screen readers and voice control.
 - [ ] The card on phones. Until then, this phase is designed for the computer
 
 **Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
@@ -207,6 +218,7 @@ Branch: `phase-4-cards`
 ## Later
 - AI that words the sentences. Only if the templates turn out dull in 2.3. It would get the facts we already found and could only choose words, never add facts. The open question is where it runs: a key in the browser is public, so it needs a small server or an AI built into the browser
 - Clicking a place to see its name in every language
+- A second link in the note to the edited article itself, such as "Read in Polish"
 - Asking the API for new edits every 20–30 seconds instead of using the feed, to save data on phones
 
 ## Known limits

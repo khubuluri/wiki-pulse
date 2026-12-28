@@ -50,7 +50,12 @@
     }
     <!-- A list of one, so that the next trail gets a new sentence that fades in. -->
     @for (trail of caption(); track trail.editor) {
-      <p class="caption" animate.enter="fade-in">{{ trail.text.sentence }}</p>
+      <div class="about" animate.enter="fade-in">
+        <p class="caption">{{ trail.text.sentence }}</p>
+        @if (trail.editor === highlight.selected()) {
+          <button type="button" class="follow" (click)="follow()">Follow this trail</button>
+        }
+      </div>
     }
   </section>
 </main>

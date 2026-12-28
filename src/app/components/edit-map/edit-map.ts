@@ -13,10 +13,12 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   GeoJSONSource,
+  LngLat,
   Map as MapLibreMap,
   MapMouseEvent,
   Marker,
   PaddingOptions,
+  Point,
   getVersion,
   setWorkerUrl,
 } from 'maplibre-gl';
@@ -29,7 +31,8 @@ import { HighlightService } from '../../services/highlight-service';
 import { MotionService } from '../../services/motion-service';
 import { PlaybackService } from '../../services/playback-service';
 import { TrailService } from '../../services/trail-service';
-import { toBounds, toDots, toLight } from './map-features';
+import { PlaceNote } from '../place-note/place-note';
+import { toBounds, toDots, toLight, zoomForHops } from './map-features';
 import { applyStyle } from './map-style';
 
 const DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
@@ -57,6 +60,16 @@ const ONE_LIGHT_PIXELS = 30;
 const FLIGHT_MS = 3_000;
 /** Street level. Without a limit, places close together would fill the screen with one building. */
 const MAX_TRAIL_ZOOM = 14;
+/** How long it takes to a place that is already on the screen. */
+const HOP_MS = 1_600;
+/** How close the map comes to a place of a trail. Never closer than its town, or further than its country. */
+const HOP_ZOOM = { min: 5, max: 13 };
+/** How far apart two places of a trail usually are on the screen then. */
+const HOP_PIXELS = 220;
+/** The left part of the map that the note lies on, and how much of the map it needs at least. */
+const NOTE = { right: 384, needs: 700 };
+/** How far from the note a dot has to be. */
+const CLEAR_PIXELS = 70;
 /** How long a trail takes to light up or go out. The same as --fade in app.ts. */
 const FADE_MS = 700;
 /** How long each trail lights up while nobody touches the map. */
@@ -68,10 +81,14 @@ const IDLE_MS = 20_000;
 setWorkerUrl(new URL(`maplibre-gl-worker.mjs?v=${getVersion()}`, document.baseURI).href);
 
 @Component({
+  imports: [PlaceNote],
   selector: 'app-edit-map',
   styleUrl: './edit-map.scss',
   templateUrl: './edit-map.html',
-  host: { '[class.by-keyboard]': 'byKeyboard()', '(focusin)': 'onFocus($event)' },
+  host: {
+    '[class.by-keyboard]': 'byKeyboard()',
+    '(focusin)': 'onFocus($event)',
+  },
 })
 export class EditMap {
   readonly places = input.required<readonly Place[]>();
@@ -92,7 +109,7 @@ export class EditMap {
   /** Why there is no map, if so. */
   protected readonly problem = signal<'unsupported' | 'not loaded' | undefined>(undefined);
 
-  private readonly highlight = inject(HighlightService);
+  protected readonly highlight = inject(HighlightService);
   private readonly motion = inject(MotionService);
   private readonly playback = inject(PlaybackService);
   private readonly trailService = inject(TrailService);
@@ -100,8 +117,8 @@ export class EditMap {
   private dots: Dots | undefined;
   /** Every time somebody starts or stops looking at a trail, on the map or in the list. */
   private readonly looks = merge(
-    ...[this.highlight.hovered, this.highlight.selected].map((trail) =>
-      toObservable(trail).pipe(skip(1)),
+    ...[this.highlight.hovered, this.highlight.selected, this.highlight.opened].map((look) =>
+      toObservable<unknown>(look).pipe(skip(1)),
     ),
   );
   /** Remembered so that it carries on from there after a touch. */
@@ -109,6 +126,12 @@ export class EditMap {
 
   /** Which of the two lights is on, and for whom. */
   private lit: { light: Light; editor?: string } = { light: LIGHTS[0] };
+
+  /** Where the place of the open note is on the screen. */
+  protected readonly dot = signal<Point | undefined>(undefined);
+
+  /** Where the map was before it made room for a note, unless the visitor has moved it since. */
+  private beforeNote: LngLat | undefined;
 
   /** Whether the map is at a trail, instead of showing the world. */
   private isAtTrail = false;
@@ -156,12 +179,17 @@ export class EditMap {
     effect(() => {
       const map = this.map();
       const editor = this.highlight.selected();
+      const opened = this.highlight.opened();
       // A trail that grows does not move the map.
       if (!map) return;
       untracked(() => {
         const trail = this.highlight.find(editor);
-        if (trail || this.isAtTrail) this.goTo(map, trail);
-        this.isAtTrail = trail !== undefined;
+        this.findDot(map);
+        if (opened) this.goToPlace(map, opened.place, trail);
+        else if (trail || this.isAtTrail) this.goTo(map, trail);
+        else this.moveBack(map);
+        // The map stays where it is for a single edit, and only goes back when that is closed.
+        this.isAtTrail = trail !== undefined || (opened !== undefined && this.isAtTrail);
       });
     });
 
@@ -172,7 +200,7 @@ export class EditMap {
       map?.dragPan.enable(isOn ? undefined : { maxSpeed: 0 });
       // Turned off during a flight, the map is there right away.
       if (map?.isMoving() && !isOn) {
-        untracked(() => this.goTo(map, this.highlight.find(this.highlight.selected())));
+        untracked(() => this.goToChosen(map));
       }
     });
   }
@@ -266,23 +294,90 @@ export class EditMap {
       before = covered();
       map.jumpTo({ center: map.getCenter(), padding: listPadding(map, this.freeWidth()) });
       const trail = this.highlight.find(this.highlight.selected());
-      if (trail) this.goTo(map, trail);
+      if (trail) this.goToChosen(map);
     });
   }
 
   private followPointer(map: MapLibreMap): void {
     map.on('mousemove', (event) => {
-      const editor = this.editorAt(map, event);
+      const placeId = this.placeIdAt(map, event);
+      const editor = this.editorAt(placeId);
       this.highlight.hovered.set(editor);
-      map.getCanvas().style.cursor = editor ? 'pointer' : '';
+      const isDot = editor ?? (this.hasRoomForNote() && placeId);
+      map.getCanvas().style.cursor = isDot ? 'pointer' : '';
     });
     map.on('mouseout', () => this.highlight.hovered.set(undefined));
     // Tapping does the same on touch screens, where there is no pointing.
-    map.on('click', (event) => this.highlight.selected.set(this.editorAt(map, event)));
+    map.on('click', (event) => {
+      const placeId = this.placeIdAt(map, event);
+      const editor = this.editorAt(placeId);
+      const place = this.places().find(({ id }) => id === placeId);
+      if (!this.hasRoomForNote()) this.highlight.selected.set(editor);
+      else if (place) this.highlight.open(place, editor);
+      else this.highlight.stepBack();
+    });
+    map.on('move', () => this.findDot(map));
+    map.on('movestart', ({ originalEvent }) => {
+      // Only the visitor's own moves come from an event.
+      if (originalEvent) this.beforeNote = undefined;
+    });
+  }
+
+  protected freeWidthNow(): number {
+    this.dot();
+    return this.freeWidth();
+  }
+
+  /** The note is designed for the computer. On phones, a tap chooses the whole trail for now. */
+  private hasRoomForNote(): boolean {
+    return this.freeWidth() >= NOTE.needs;
+  }
+
+  private findDot(map: MapLibreMap): void {
+    const place = this.highlight.opened()?.place;
+    if (!place && !this.dot()) return;
+    this.dot.set(place && map.project(nearCenter(map, place)));
+  }
+
+  private goToChosen(map: MapLibreMap): void {
+    const trail = this.highlight.find(this.highlight.selected());
+    const opened = this.highlight.opened();
+    if (opened) this.goToPlace(map, opened.place, trail);
+    else this.goTo(map, trail);
+  }
+
+  /** Flies to a place of a trail. For a single edit, the map only makes room if need be. */
+  private goToPlace(map: MapLibreMap, place: Place, trail: Trail | undefined): void {
+    const center = nearCenter(map, place);
+    const { x, y } = map.project(center);
+    const free = this.freeWidth();
+    if (!trail) {
+      const missing = NOTE.right + CLEAR_PIXELS - x;
+      if (missing <= 0) return;
+      this.beforeNote ??= map.getCenter();
+      map.panBy([-missing, 0], { duration: this.motion.on() ? FADE_MS : 0 });
+      return;
+    }
+
+    this.beforeNote = undefined;
+    const { min, max } = HOP_ZOOM;
+    const zoom = Math.min(max, Math.max(min, zoomForHops(trail, HOP_PIXELS, WORLD_PIXELS)));
+    // The dot comes to the middle of what the note leaves free.
+    const shift = NOTE.right / 2;
+    const isNear = x >= 0 && x <= free && y >= 0 && y <= map.getContainer().clientHeight;
+    const duration = this.motion.on() ? (isNear ? HOP_MS : FLIGHT_MS) : 0;
+    map.flyTo({ center, zoom, offset: [shift, 0], duration });
+  }
+
+  private moveBack(map: MapLibreMap): void {
+    if (!this.beforeNote) return;
+    map.easeTo({ center: this.beforeNote, duration: this.motion.on() ? FADE_MS : 0 });
+    this.beforeNote = undefined;
   }
 
   /** Flies to a trail or back to the world, or jumps there with motion off. */
   private goTo(map: MapLibreMap, trail: Trail | undefined): void {
+    this.beforeNote = undefined;
     const duration = this.motion.on() ? FLIGHT_MS : 0;
     if (trail) {
       const padding = paddingFor(map);
@@ -310,7 +405,10 @@ export class EditMap {
         }),
         takeUntilDestroyed(destroyRef),
       )
-      .subscribe(() => this.highlight.automatic.set(this.nextToHighlight(map)));
+      .subscribe(() => {
+        // Nothing else lights up while somebody reads a note.
+        if (!this.highlight.opened()) this.highlight.automatic.set(this.nextToHighlight(map));
+      });
   }
 
   private nextToHighlight(map: MapLibreMap | undefined): string | undefined {
@@ -322,21 +420,29 @@ export class EditMap {
     return this.lastAutomatic;
   }
 
-  private editorAt(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): string | undefined {
+  private placeIdAt(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): string | undefined {
     if (!this.map()) return undefined;
     const [dot] = map.queryRenderedFeatures(
       [
         [x - REACH, y - REACH],
         [x + REACH, y + REACH],
       ],
-      { layers: [DOTS], filter: ['has', 'color'] },
+      { layers: [DOTS] },
     );
-    const placeId: unknown = dot?.properties['placeId'];
+    return dot?.properties['placeId'] as string | undefined;
+  }
+
+  private editorAt(placeId: string | undefined): string | undefined {
     // The last trail through a place is the one that gives it its colour.
     return this.trails()
       .filter(({ stops }) => stops.some(({ place }) => place.id === placeId))
       .at(-1)?.editor;
   }
+}
+
+/** The world repeats itself to the side. This is the copy of the place that is closest to the middle. */
+function nearCenter(map: MapLibreMap, { longitude, latitude }: Place): [number, number] {
+  return [longitude + 360 * Math.round((map.getCenter().lng - longitude) / 360), latitude];
 }
 
 /** The dots of one that the other does not have. */

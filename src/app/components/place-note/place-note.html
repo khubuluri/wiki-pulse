@@ -1,0 +1,80 @@
+@if (dot(); as dot) {
+  <div class="light" [style.translate]="dot.x + 'px ' + dot.y + 'px'"></div>
+}
+@if (line(); as points) {
+  <svg aria-hidden="true"><polyline [attr.points]="points" /></svg>
+}
+
+<article>
+  <!-- At the top, so that they stay in place however long the text is. -->
+  @if (position().number > 0) {
+    <nav aria-label="Places of this trail">
+      <button
+        type="button"
+        aria-keyshortcuts="ArrowLeft"
+        [disabled]="!before()"
+        (click)="goTo(before())"
+      >
+        <span aria-hidden="true">←</span> Back
+      </button>
+      <span class="position">{{ position().number }} of {{ position().count }}</span>
+      <button
+        type="button"
+        aria-keyshortcuts="ArrowRight"
+        [disabled]="!next()"
+        (click)="goTo(next())"
+      >
+        Next <span aria-hidden="true">→</span>
+      </button>
+    </nav>
+  }
+  <button type="button" class="close" aria-label="Close" (click)="highlight.stepBack()">×</button>
+  @if (details.error()) {
+    <h2 [lang]="place().language">{{ place().title }}</h2>
+    <p class="coordinates">{{ coordinates() }}</p>
+    <p class="text">The article could not be loaded.</p>
+    <p class="links">
+      <button type="button" (click)="details.reload()">Try again</button>
+      <span>{{ edited() }}</span>
+    </p>
+  } @else if (details.value(); as details) {
+    <h2 [lang]="details.language">{{ details.title }}</h2>
+    @if (details.description) {
+      <p class="description">{{ details.description }}</p>
+    }
+    <p class="coordinates">{{ coordinates() }}</p>
+    @if (details.text) {
+      <p class="text first" [lang]="details.language">{{ details.text }}</p>
+    }
+    @if (details.language !== 'en') {
+      <p class="other">There is no English text about this place.</p>
+    }
+    @if (details.picture !== null) {
+      <figure [style.aspect-ratio]="shape(details.picture)">
+        @if (details.picture; as picture) {
+          <img
+            alt=""
+            animate.enter="appearing"
+            [src]="picture.url"
+            [class.tall]="picture.height > picture.width"
+          />
+        }
+      </figure>
+    }
+    <p class="links">
+      <a target="_blank" rel="noopener" [href]="details.url">Read on Wikipedia</a>
+      <span>{{ edited() }}</span>
+    </p>
+    @if (details.picture; as picture) {
+      <p class="credit">
+        <a target="_blank" rel="noopener" [href]="picture.pageUrl"
+          >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
+        >
+      </p>
+    }
+  } @else {
+    <h2 [lang]="place().language">{{ place().title }}</h2>
+    <p class="coordinates">{{ coordinates() }}</p>
+    <p class="text waiting">Opening the article…</p>
+  }
+</article>

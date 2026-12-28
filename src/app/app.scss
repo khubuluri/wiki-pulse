@@ -86,7 +86,7 @@ main {
   text-wrap: balance;
 }
 
-.caption {
+.about {
   position: absolute;
   z-index: 1;
   right: 1.25rem;
@@ -94,11 +94,44 @@ main {
   bottom: 4rem;
   left: 1.25rem;
   max-width: 30rem;
-  margin: 0;
-  text-wrap: balance;
   font: 400 1.2rem/1.25 var(--title-font);
   // The map underneath can still be dragged and clicked.
   pointer-events: none;
+}
+
+.caption {
+  margin: 0;
+  text-wrap: balance;
+}
+
+// Only where there is room for the note.
+.follow {
+  display: none;
+  margin-top: 0.7rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--quiet);
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--back) 75%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover {
+    background: color-mix(in srgb, var(--quiet) 25%, var(--back));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+
+@media (orientation: landscape) and (width >= 70rem) {
+  .follow {
+    display: inline-block;
+  }
 }
 
 .fade-in {
@@ -213,7 +246,7 @@ main {
     inset: 0;
   }
 
-  .caption {
+  .about {
     right: calc(var(--covered) + 1rem);
     bottom: 2.75rem;
     left: 2rem;
@@ -246,7 +279,7 @@ main {
     padding: 1rem 1.25rem;
   }
 
-  .caption {
+  .about {
     left: 1.25rem;
   }
 

@@ -9,6 +9,8 @@ const MAX_TEXT = 320;
 const PICTURE_WIDTH = 640;
 /** Such as "St.", which looks like the end of a sentence. */
 const SHORT_LAST_WORD = /(^|[^\p{L}\d])\p{L}{1,3}\.\s*$/u;
+/** Enough for a name and an organisation. */
+const MAX_NAME_LENGTH = 60;
 /** Words in the names of files that show a map, a flag or a coat of arms instead of the place. */
 const DRAWINGS = new Set(
   `map karte carte mapa mappa harita карта locator location flag flagge drapeau bandera bandiera
@@ -38,7 +40,13 @@ export interface FileResponse extends ApiResponse {
     readonly pages?: readonly {
       readonly imageinfo?: readonly {
         readonly descriptionurl: string;
-        readonly extmetadata?: { readonly LicenseShortName?: { readonly value: string } };
+        readonly extmetadata?: {
+          readonly LicenseShortName?: { readonly value: string };
+          /** The author, as HTML. */
+          readonly Artist?: { readonly value: string };
+          /** How the author wants to be credited, if they wrote that down. Also HTML. */
+          readonly Attribution?: { readonly value: string };
+        };
       }[];
     }[];
   };
@@ -55,7 +63,7 @@ export interface Summary {
   readonly title: string;
   readonly text: string | null;
   readonly description: string | null;
-  readonly picture: Omit<Picture, 'pageUrl' | 'licence'> | null;
+  readonly picture: Omit<Picture, 'pageUrl' | 'licence' | 'author'> | null;
   /** The name of the picture's file, to ask for its licence. */
   readonly file: string | null;
   readonly englishTitle: string | null;
@@ -94,22 +102,40 @@ export function toSummary(response: SummaryResponse, language: LanguageCode): Su
   };
 }
 
-/** Asks for the licence only. The author can be a username, so the card links to the page instead. */
+/** Asks for the licence and the author. Most licences ask for the author's name beside the picture. */
 export function fileQuery(file: string): Record<string, string> {
   return {
     action: 'query',
     titles: `File:${file}`,
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
-    iiextmetadatafilter: 'LicenseShortName',
+    iiextmetadatafilter: 'LicenseShortName|Artist|Attribution',
   };
 }
 
 export function toPicture(response: FileResponse, picture: Summary['picture']): Picture | null {
   const info = response.query?.pages?.[0]?.imageinfo?.[0];
-  const licence = info?.extmetadata?.LicenseShortName?.value;
+  const { LicenseShortName, Artist, Attribution } = info?.extmetadata ?? {};
+  const licence = LicenseShortName?.value;
   // Without a licence there is nothing to credit, so the picture stays away.
-  return picture && info && licence ? { ...picture, pageUrl: info.descriptionurl, licence } : null;
+  if (!picture || !info || !licence) return null;
+  const author = toName(Attribution?.value) ?? toName(Artist?.value);
+  return { ...picture, pageUrl: info.descriptionurl, licence, author };
+}
+
+function toName(html: string | undefined): string | null {
+  if (!html) return null;
+  const text = new DOMParser().parseFromString(html, 'text/html').body.textContent;
+  const name = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    // What Commons writes when it had to guess the author of an old upload.
+    .replace(/^No machine-readable author provided\. (.+?) assumed\b.*$/, '$1')
+    .replace(/^User:/i, '');
+  // Some write a whole paragraph. All of it is on the picture's page, which the credit links to.
+  return (
+    (name.length > MAX_NAME_LENGTH ? `${name.slice(0, MAX_NAME_LENGTH).trim()}…` : name) || null
+  );
 }
 
 export function descriptionQuery(placeId: string): Record<string, string> {

@@ -95,27 +95,70 @@ describe('an article summary', () => {
       }
     });
 
+    const picture = { url: thumbnail.source, width: 640, height: 480 };
+    const pageUrl = 'https://commons.wikimedia.org/wiki/File:Tbilisi_view.jpg';
+    const answer = (extmetadata: object) => ({
+      query: { pages: [{ imageinfo: [{ descriptionurl: pageUrl, extmetadata }] }] },
+    });
+
     it('needs a licence', () => {
-      const picture = { url: thumbnail.source, width: 640, height: 480 };
-      const pageUrl = 'https://commons.wikimedia.org/wiki/File:Tbilisi_view.jpg';
-      const answer = (extmetadata: object) => ({
-        query: { pages: [{ imageinfo: [{ descriptionurl: pageUrl, extmetadata }] }] },
-      });
       const licence = 'CC BY-SA 4.0';
       expect(toPicture(answer({ LicenseShortName: { value: licence } }), picture)).toEqual({
         ...picture,
         pageUrl,
         licence,
+        author: null,
       });
       expect(toPicture(answer({}), picture)).toBeNull();
       expect(toPicture({}, picture)).toBeNull();
     });
 
-    it('comes without the name of its author, which can be a username', () => {
+    describe('credit', () => {
+      const author = (Artist?: string, Attribution?: string) => {
+        const toValue = (value?: string) => (value === undefined ? {} : { value });
+        const LicenseShortName = { value: 'CC BY 4.0' };
+        const fields = {
+          LicenseShortName,
+          ...(Artist !== undefined && { Artist: toValue(Artist) }),
+          ...(Attribution !== undefined && { Attribution: toValue(Attribution) }),
+        };
+        return toPicture(answer(fields), picture)?.author;
+      };
+
+      it('names the author, without the links and line breaks around the name', () => {
+        expect(author('<a href="//example.org">Jane\n <b>Doe</b></a> &amp; Co')).toBe(
+          'Jane Doe & Co',
+        );
+        expect(author('<a href="//example.org">User:Jane</a>')).toBe('Jane');
+      });
+
+      it('is what the author asks for, if they wrote that down', () => {
+        expect(author('Jane', 'Jane Doe / Example Archive')).toBe('Jane Doe / Example Archive');
+        expect(author('Jane', ' ')).toBe('Jane');
+      });
+
+      it('has only the name when Commons had to guess it', () => {
+        const guess =
+          'No machine-readable author provided. Jane Doe assumed (based on copyright claims).';
+        expect(author(guess)).toBe('Jane Doe');
+      });
+
+      it('cuts off a whole paragraph', () => {
+        expect(author('a'.repeat(60))).toBe('a'.repeat(60));
+        expect(author('a'.repeat(61))).toBe(`${'a'.repeat(60)}…`);
+      });
+
+      it('has no name if there is none', () => {
+        expect(author()).toBeNull();
+        expect(author('<br>')).toBeNull();
+      });
+    });
+
+    it('is asked for with its licence and its author', () => {
       expect(fileQuery('Tbilisi_view.jpg')).toMatchObject({
         titles: 'File:Tbilisi_view.jpg',
         iiprop: 'url|extmetadata',
-        iiextmetadatafilter: 'LicenseShortName',
+        iiextmetadatafilter: 'LicenseShortName|Artist|Attribution',
       });
     });
   });

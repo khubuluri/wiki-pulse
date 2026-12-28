@@ -105,6 +105,28 @@ describe('TrailService', () => {
     expect(titles()[0]).toHaveLength(1);
   });
 
+  it('knows the newest edit of a place, and in which language it was', () => {
+    const send = (title: string, wiki: string, second: number) =>
+      source.send(
+        recentChange({
+          title,
+          wiki,
+          revision: { new: second },
+          timestamp: Date.parse('2026-12-23T10:00:00Z') / 1000 + second,
+        }),
+      );
+    send('Tiflis', 'dewiki', 20);
+    findPlaces({ title: 'Tiflis', wikidataId: 'Q994' });
+    send('Tbilisi', 'enwiki', 10);
+    findPlaces({ title: 'Tbilisi', wikidataId: 'Q994' });
+
+    expect(service.lastEdit('Q994')).toMatchObject({
+      place: { language: 'de', title: 'Tiflis' },
+      time: new Date('2026-12-23T10:00:20Z'),
+    });
+    expect(service.lastEdit('Q1')).toBeUndefined();
+  });
+
   it('counts the edits of the last 20 minutes, also those without a place', () => {
     const start = Date.parse('2026-12-23T10:00:00Z');
     const sendAt = (minute: number) =>

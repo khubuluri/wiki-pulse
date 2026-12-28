@@ -19,7 +19,7 @@ import { TrailList } from './components/trail-list/trail-list';
   // --fade is how long everything on the page takes to fade.
   host: {
     '[style.--fade]': "motion.on() ? '700ms' : '0ms'",
-    '(document:keydown.escape)': 'closeTrail()',
+    '(document:keydown.escape)': 'highlight.stepBack()',
   },
 })
 export class App {
@@ -28,7 +28,7 @@ export class App {
   protected readonly playback = inject(PlaybackService);
   protected readonly trails = inject(TrailService);
   protected readonly described = inject(DescribedTrailsService);
-  private readonly highlight = inject(HighlightService);
+  protected readonly highlight = inject(HighlightService);
   private readonly recent = inject(RecentEditsService);
 
   protected readonly languageCount = Object.keys(LANGUAGES).length;
@@ -56,11 +56,15 @@ export class App {
   });
   /** The lit trail in words. */
   protected readonly caption = computed(() => {
+    // The note takes its place.
+    if (this.highlight.opened()) return [];
     const editor = this.highlight.trail()?.editor;
     return this.described.trails().filter((trail) => trail.editor === editor);
   });
 
-  protected closeTrail(): void {
-    if (this.highlight.selected()) this.highlight.selected.set(undefined);
+  /** Opens the first place of the chosen trail. */
+  protected follow(): void {
+    const trail = this.highlight.find(this.highlight.selected());
+    if (trail) this.highlight.open(trail.stops[0].place, trail.editor);
   }
 }

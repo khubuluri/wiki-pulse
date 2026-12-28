@@ -19,8 +19,10 @@ export interface Picture {
   readonly url: string;
   readonly width: number;
   readonly height: number;
-  /** The picture's own page, which names its author. */
+  /** The picture's own page. */
   readonly pageUrl: string;
   /** Such as "CC BY-SA 4.0". */
   readonly licence: string;
+  /** As the author wants to be named, which can be a username. Only ever shown as the credit. */
+  readonly author: string | null;
 }

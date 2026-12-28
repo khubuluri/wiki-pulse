@@ -1,0 +1,95 @@
+import { Component, DestroyRef, computed, inject, input } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { LANGUAGES } from '../../models/language';
+import { Picture } from '../../models/place-details';
+import { HighlightService, OpenedPlace } from '../../services/highlight-service';
+import { PlaceDetailsService } from '../../services/place-details-service';
+import { TrailService } from '../../services/trail-service';
+import { toCoordinates, toTimeAgo } from './note-words';
+
+/** Where the line to the dot starts, beside the note. */
+const START = { x: 404, y: 230, bend: 440 };
+/** For a single edit, a longer line would cross half of the world. In a trail, the dot is in the middle. */
+const LONGEST_LINE = 400;
+/** Very wide and very tall photos lose their edges instead of the space for the words. */
+const SHAPE = { widest: 2, tallest: 1.3, usual: 1.5 };
+
+/** What the visitor reads about one place, joined to its dot by a thin line. */
+@Component({
+  selector: 'app-place-note',
+  styleUrl: './place-note.scss',
+  templateUrl: './place-note.html',
+})
+export class PlaceNote {
+  readonly opened = input.required<OpenedPlace>();
+  /** Where the place is on the screen. */
+  readonly dot = input<{ readonly x: number; readonly y: number }>();
+  readonly freeWidth = input.required<number>();
+
+  protected readonly highlight = inject(HighlightService);
+  private readonly now = inject(TrailService).now;
+  private readonly detailsService = inject(PlaceDetailsService);
+
+  protected readonly place = computed(() => this.opened().place);
+  protected readonly details = rxResource({
+    params: () => this.place(),
+    stream: ({ params }) => this.detailsService.load(params),
+  });
+  protected readonly coordinates = computed(() => toCoordinates(this.place()));
+  protected readonly edited = computed(() => {
+    const { language, time } = this.opened();
+    return `edited in ${LANGUAGES[language]} ${toTimeAgo(time, this.now())}`;
+  });
+
+  private readonly stops = computed(
+    () => this.highlight.find(this.opened().editor)?.stops.map(({ place }) => place) ?? [],
+  );
+  private readonly index = computed(() =>
+    this.stops().findIndex(({ id }) => id === this.place().id),
+  );
+  protected readonly before = computed(() => this.stops()[this.index() - 1]);
+  protected readonly next = computed(() => this.stops()[this.index() + 1]);
+  protected readonly position = computed(() => ({
+    number: this.index() + 1,
+    count: this.stops().length,
+  }));
+
+  protected readonly line = computed(() => {
+    const dot = this.dot();
+    if (!dot || dot.x > this.freeWidth()) return undefined;
+    const { x, y, bend } = START;
+    if (this.stops().length === 0 && Math.hypot(dot.x - bend, dot.y - y) > LONGEST_LINE)
+      return undefined;
+    return dot.x > bend + 10 ? `${x},${y} ${bend},${y} ${dot.x - 8},${dot.y - 3}` : undefined;
+  });
+
+  constructor() {
+    // Before the map gets the key, which would move sideways.
+    const onKey = (event: KeyboardEvent) => this.onKey(event);
+    document.addEventListener('keydown', onKey, { capture: true });
+    inject(DestroyRef).onDestroy(() =>
+      document.removeEventListener('keydown', onKey, { capture: true }),
+    );
+  }
+
+  protected shape(picture: Picture | undefined): number {
+    if (!picture) return SHAPE.usual;
+    return Math.min(SHAPE.widest, Math.max(SHAPE.tallest, picture.width / picture.height));
+  }
+
+  /** Up, down, plus and minus still move the map. */
+  private onKey(event: KeyboardEvent): void {
+    const { key, repeat, altKey, ctrlKey, metaKey, shiftKey } = event;
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+    // With one of these, the arrows belong to the browser, or turn the map.
+    if (altKey || ctrlKey || metaKey || shiftKey || this.stops().length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // Holding the key would rush through the whole trail.
+    if (!repeat) this.goTo(key === 'ArrowLeft' ? this.before() : this.next());
+  }
+
+  protected goTo(place: OpenedPlace['place'] | undefined): void {
+    if (place) this.highlight.open(place, this.opened().editor);
+  }
+}
