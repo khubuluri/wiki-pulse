@@ -1,6 +1,6 @@
 import { KINDS, Kind } from '../models/kind';
 import { CountryPart, PlaceFacts } from '../models/place-facts';
-import { partName } from './country-names';
+import { countryName, partName } from './country-names';
 
 export interface FactsResponse {
   readonly results: {
@@ -63,6 +63,8 @@ type Row = FactsResponse['results']['bindings'][number];
 function toPart({ part, name, within }: Row): CountryPart[] {
   // Some whole countries have such a code too.
   if (!part || !name || !part.value.includes('-') || DISPUTED.has(part.value)) return [];
+  // The United Kingdom is even a part of itself.
+  if (countryName(part.value.slice(0, 2)).replace(/^the /, '') === name.value) return [];
   return [{ code: part.value, name: partName(part.value, name.value), within: within?.value }];
 }
 

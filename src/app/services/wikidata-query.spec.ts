@@ -82,6 +82,7 @@ describe('toFacts', () => {
   it('leaves out whole countries, and parts that are disputed as such', () => {
     const answer = response(
       partRow('Q1', 'GB', 'United Kingdom'),
+      partRow('Q1', 'GB-UKM', 'United Kingdom'),
       partRow('Q1', 'RS-KM', 'Kosovo and Metohija'),
       partRow('Q1', 'CN-TW', 'Taiwan Province'),
     );

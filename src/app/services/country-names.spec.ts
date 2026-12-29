@@ -12,6 +12,15 @@ describe('countryName', () => {
   ])('writes %s as it belongs after "in"', (code, name) => {
     expect(countryName(code)).toBe(name);
   });
+
+  it('copes with browsers that name a country differently', () => {
+    const of = vi.spyOn(Intl.DisplayNames.prototype, 'of');
+    of.mockReturnValue('Palestine');
+    expect(countryName('PS')).toBe('Palestine');
+    of.mockReturnValue('Palestinian Territories');
+    expect(countryName('PS')).toBe('the Palestinian Territories');
+    of.mockRestore();
+  });
 });
 
 describe('partName', () => {
