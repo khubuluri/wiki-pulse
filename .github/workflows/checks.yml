@@ -35,6 +35,10 @@ jobs:
       - name: Build
         if: ${{ !cancelled() }}
         run: npm run build
+      # Chrome is already there.
+      - name: Install Safari's engine
+        if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps webkit
       - name: Browser tests
         if: ${{ !cancelled() }}
         run: npm run e2e

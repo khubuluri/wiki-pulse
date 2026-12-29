@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 5 (Quality) is finished, ready for its pull request · next: Phase 6 (Release)
+**Status:** Phase 6 (Release) · next task: README
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -222,6 +222,8 @@ Branch: `phase-5-quality`
 **Done when** all checks pass on GitHub.
 
 ## Phase 6: Release
+- [x] Browser tests in Safari's engine too
+  - Done: all 11 passed at the first try, without a change to the app. It is the engine of every browser on an iPhone, but not a real phone. The performance tests stay in Chrome, the only one that can measure memory.
 - [ ] GitHub Pages
 - [ ] One manual pass with a screen reader, moved here from Phase 5
 - [ ] Check by eye on a real iPhone, held both ways: the layout, moving the map with the fingers, and Safari itself. The published page has the secure address that this needs
