@@ -70,6 +70,13 @@ export class PlaceNote {
     count: this.stops().length,
   }));
 
+  /** Whether the visitor goes through this trail, instead of only looking at one place. */
+  private readonly isFollowing = linkedSignal({
+    // Only another trail starts this again, not another place of the same one.
+    source: computed(() => this.opened().editor),
+    computation: () => false,
+  });
+
   /** How long the trail was when this place was opened. */
   private readonly countBefore = linkedSignal({
     source: this.opened,
@@ -92,8 +99,9 @@ export class PlaceNote {
 
   constructor() {
     effect(() => {
-      // The opened place comes first.
-      if (!this.details.isLoading())
+      // The opened place comes first. Whoever only looks at one place of each trail would soon use
+      // up all requests of a minute.
+      if (this.isFollowing() && !this.details.isLoading())
         this.detailsService.loadAhead(this.stops().slice(this.index() + 1));
     });
     effect(() => {
@@ -145,6 +153,8 @@ export class PlaceNote {
   }
 
   protected goTo(place: OpenedPlace['place'] | undefined): void {
-    if (place) this.highlight.open(place, this.opened().editor);
+    if (!place) return;
+    this.isFollowing.set(true);
+    this.highlight.open(place, this.opened().editor);
   }
 }

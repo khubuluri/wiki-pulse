@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Load ahead only for those who follow](#load-ahead-only-for-those-who-follow) | 6 of 10 notes without text | 0 of 10 |
 | [Take out only the pronunciation](#take-out-only-the-pronunciation) | 63 of 753 texts faulty | 0 found |
 | [Load the next places ahead](#load-the-next-places-ahead) | Up to 0.9 seconds for each text, or more than 8 | At once |
 | [Ask Wikidata a faster question](#ask-wikidata-a-faster-question) | 4.2 seconds to the first sentence | 2.7 seconds |
@@ -17,6 +18,17 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Load ahead only for those who follow
+*29 December 2026*
+
+- **Problem:** after opening four trails one after another, the notes had no text any more, for up to 40 seconds.
+- **Cause:** my own [improvement](#load-the-next-places-ahead) from the same day. Opening a note also loaded the next places of its trail. That saves requests for somebody who follows the trail, but it took about 7 requests instead of 2 or 3 for somebody who only had a look. Opening the app takes about 24, so the limit of 60 a minute was soon reached. I had only tested following one trail.
+- **Fix:** the next places load once somebody presses Next.
+- **Also tried:** loading ahead on opening while at least 20 requests are left. With that, 2 of 10 notes still had no text.
+- **What went wrong on the way:** in the first version, every place counted as a new trail. Hopping was fine, but in a trail the places loaded one by one, and the text stopped after nine. Measuring both ways showed it.
+- **Result:** hopping through 10 trails, with 4 seconds for each: all 10 notes had their text, after 0.2 to 1.1 seconds. Before, 6 had none. In a trail of 14 places, the text is still there at once from the third place on, and the second takes 0.4 seconds.
+- **What it does not solve:** the limit is still there, so opening very many notes within a minute can still use it up.
 
 ## Take out only the pronunciation
 *29 December 2026*
