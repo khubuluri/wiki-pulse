@@ -71,6 +71,8 @@ const MAP_STYLE = {
  * the tests need no connection and never depend on what is being edited right now.
  */
 export class FakeWikipedia {
+  /** How many requests Wikipedia and Wikidata got. */
+  requests = 0;
   /** Requests that nobody has an answer for. There should not be any. */
   readonly unexpected: string[] = [];
 
@@ -112,10 +114,26 @@ export class FakeWikipedia {
 
   /** Somebody edits this article now. The app only hears of it if the feed is connected. */
   async edit(user: string, article: FakeArticle, { isBot = false } = {}): Promise<void> {
+    await this.editMany([{ user, article }], { isBot });
+  }
+
+  /** All of these happen now. */
+  async editMany(edits: readonly Omit<FakeEdit, 'time'>[], { isBot = false } = {}): Promise<void> {
     const time = new Date(await this.page.evaluate(() => Date.now()));
-    this.edits.push({ article, user, time });
+    const changes = edits.map((edit) => {
+      this.edits.push({ ...edit, time });
+      return JSON.stringify(this.toChange({ ...edit, time }, isBot));
+    });
+    await this.page.evaluate((all) => {
+      const feed = window.fakeFeeds.at(-1);
+      if (feed?.readyState === 1) all.forEach((data) => feed.onmessage?.({ data }));
+    }, changes);
+  }
+
+  /** What the feed says about the edit that was added last. */
+  private toChange({ article, user, time }: FakeEdit, isBot: boolean) {
     const language = article.language ?? 'en';
-    const change = {
+    return {
       meta: { domain: `${language}.wikipedia.org` },
       timestamp: Math.floor(time.getTime() / 1000),
       wiki: `${language}wiki`,
@@ -127,10 +145,6 @@ export class FakeWikipedia {
       title: article.title,
       title_url: `https://${language}.wikipedia.org/wiki/${article.title}`,
     };
-    await this.page.evaluate((data) => {
-      const feed = window.fakeFeeds.at(-1);
-      if (feed?.readyState === 1) feed.onmessage?.({ data });
-    }, JSON.stringify(change));
   }
 
   /** The connection is lost for a moment. The browser is already connecting again by itself. */
@@ -169,6 +183,7 @@ export class FakeWikipedia {
       if (url.pathname.startsWith('/styles/')) return json(MAP_STYLE);
       return route.fulfill({ body: '', headers: { 'Access-Control-Allow-Origin': '*' } });
     }
+    this.requests++;
     if (url.hostname === 'upload.example') {
       return route.fulfill({ body: PHOTO, contentType: 'image/svg+xml' });
     }

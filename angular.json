@@ -42,8 +42,12 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumError": "450kB"
+                },
+                {
+                  "type": "bundle",
+                  "name": "edit-map",
+                  "maximumError": "1.15MB"
                 },
                 {
                   "type": "anyComponentStyle",
