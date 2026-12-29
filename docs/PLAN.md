@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 5 (Quality) · next task: the screen reader pass
+**Status:** Phase 5 (Quality) is finished, ready for its pull request · next: Phase 6 (Release)
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -213,14 +213,17 @@ Branch: `phase-5-quality`
   - Done: the first run passed in 47 seconds.
 - [x] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
   - Done: six tests in Chrome, also for a short drop and for clicking dots. They run in 23 seconds with `npm run e2e`, and on GitHub with every push.
-- [ ] Automatic accessibility checks, plus one manual screen reader pass
-  - The automatic part is done: no problems on a wide screen, a phone and a phone on its side. Two more browser tests go through a trail with only the keyboard, and by touch on a phone.
-- [ ] Performance budget for loading, smoothness and memory
+- [x] Automatic accessibility checks
+  - Done: no problems on a wide screen, a phone and a phone on its side. Two more browser tests go through a trail with only the keyboard, and by touch on a phone.
+- [x] Performance budget for loading, smoothness and memory
+  - The build stops above 450 kB of code to start (now 414) or 1.15 MB for the map (now 1.04). Browser tests stop at more than 13 requests on opening, a resting map that keeps redrawing, or memory that grows by 0.4 MB in 25 minutes (now 0.02).
+  - Without limits: frames per second and seconds to load, because they depend on the computer.
 
 **Done when** all checks pass on GitHub.
 
 ## Phase 6: Release
 - [ ] GitHub Pages
+- [ ] One manual pass with a screen reader, moved here from Phase 5
 - [ ] Check by eye on a real iPhone, held both ways: the layout, moving the map with the fingers, and Safari itself. The published page has the secure address that this needs
 - [ ] README with a GIF, the main decisions, known limits, and a link to `docs/IMPROVEMENTS.md`
 
