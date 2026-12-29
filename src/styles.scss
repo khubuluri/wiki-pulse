@@ -86,11 +86,22 @@ body {
 .maplibregl-map :is(canvas, summary, a):focus-visible {
   outline: 2px solid var(--text);
   outline-offset: -2px;
+
+  app-edit-map:not(.by-keyboard) & {
+    outline: none;
+  }
 }
 
 // Above the dark edge behind the list.
 .maplibregl-map .maplibregl-ctrl-bottom-right {
   z-index: 3;
+}
+
+// Upright, the note covers the lower part of the map, but not its credits. See place-note.scss.
+@media not ((orientation: landscape) and (width >= 35rem)) {
+  app-edit-map:has(app-place-note) .maplibregl-ctrl-bottom-right {
+    bottom: 44%;
+  }
 }
 
 // A place that leaves the map fades out as a copy of its dot. MapLibre moves the element, so what

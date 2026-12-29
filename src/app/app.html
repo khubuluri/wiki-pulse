@@ -37,7 +37,7 @@
 
 <main>
   <!-- Before the map, so that the keyboard reaches the trails first. -->
-  <section class="panel" aria-label="Trails">
+  <section class="panel" aria-label="Trails" [class.behind-note]="highlight.opened()">
     <app-trail-list [trails]="described.trails()" [emptyText]="emptyText()" />
   </section>
   <section class="map" aria-label="Map of edited articles">
@@ -50,7 +50,21 @@
     }
     <!-- A list of one, so that the next trail gets a new sentence that fades in. -->
     @for (trail of caption(); track trail.editor) {
-      <p class="caption" animate.enter="fade-in">{{ trail.text.sentence }}</p>
+      <div class="about" animate.enter="fade-in">
+        <p class="caption">{{ trail.text.sentence }}</p>
+        @if (trail.editor === highlight.selected()) {
+          <!-- The keyboard and screen readers have the same button in the list. -->
+          <button
+            type="button"
+            class="follow"
+            tabindex="-1"
+            aria-hidden="true"
+            (click)="highlight.follow('mouse')"
+          >
+            Follow this trail →
+          </button>
+        }
+      </div>
     }
   </section>
 </main>

@@ -2,13 +2,15 @@
   <h2>Right now, someone is editing articles about…</h2>
   <ul>
     @for (trail of shown(); track trail.editor) {
-      <li animate.leave="leaving">
+      <li #item animate.leave="leaving">
         <button
+          #line
           type="button"
+          class="line"
           [style.--color]="trail.color"
           [class.lit]="trail.editor === highlight.trail()?.editor"
           [attr.aria-pressed]="trail.editor === highlight.selected()"
-          (click)="toggle(trail.editor)"
+          (click)="toggle(trail.editor, item)"
           (pointerenter)="highlight.hovered.set(trail.editor)"
           (pointerleave)="highlight.hovered.set(undefined)"
           (focus)="onFocus($event, trail.editor)"
@@ -17,6 +19,20 @@
           <span class="subject">{{ trail.text.subject }}</span>
           <span class="detail only-read-out">{{ trail.text.detail }}</span>
         </button>
+        @if (trail.editor === highlight.selected() && !highlight.opened()) {
+          <!-- Escape removes this button. -->
+          <button
+            type="button"
+            class="follow"
+            aria-keyshortcuts="ArrowRight"
+            (click)="follow()"
+            (focus)="onFocus($event, trail.editor)"
+            (blur)="highlight.hovered.set(undefined)"
+            (keydown.escape)="line.focus()"
+          >
+            Follow this trail <span aria-hidden="true">→</span>
+          </button>
+        }
       </li>
     }
   </ul>

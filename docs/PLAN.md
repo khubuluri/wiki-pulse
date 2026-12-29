@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 3 (Design) is done, ready to merge · next: Phase 4
+**Status:** Phase 4 (Follow a trail) is built · next: check it by eye, then Phase 5 (Globe)
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -12,7 +12,7 @@ The project should show strong Angular, data handling, design and testing.
 ## Decisions and reasons
 - **Browser only, free APIs, no data saved.** Free to host, and nothing to run or secure. The only thing kept, in the visitor's own browser, is whether they turned motion off.
 - **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
-- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Editing the same place again does not count, for joining or for fading.
+- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Only what somebody is looking at stays longer. Editing the same place again does not count, for joining or for fading.
 - **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots: in one test, 25 of 232 places. A few real ones, such as a barracks, are lost too. If Wikidata fails, places are shown unchecked.
 - **Load the last 20 minutes on opening,** with edits and coordinates in one query per language. Without it, the first trail takes nearly 3 minutes.
 - **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
@@ -24,6 +24,7 @@ The project should show strong Angular, data handling, design and testing.
 - **Old edits are forgotten.** Once a minute, edits older than 25 minutes are dropped, or 45 in a quiet hour. Edits at places stay while their editor keeps editing places, so a trail is never shortened.
 - **The map is drawn again only when something on it changes.** About 9 in 10 edits are not at a place and change nothing. Skipping them more than halved the processor use.
 - **Kinds and countries come from Wikidata's new query service** (`query-next.wikidata.org`). The old one closes in June 2027. One request of 7 KB covered all 327 places of an hour's trails in 1.4 seconds, where the normal API needs 58 KB for 50 places and gives no names. Its final request limits are announced for January 2027.
+- **A sentence names the smallest area that fits:** a part of a country, a country or two, a region such as the Benelux, then a continent or two. Regions follow the United Nations, with common names added. Parts of countries come from Wikidata, in the same request as the kinds. Where two countries claim a part, neither is named.
 - **Our own list of 95 kinds,** such as church, village and stadium, each with its plural. Wikidata's own names are often unusable in a sentence, such as "single entity of population".
 - **The main branch is `main`.**
 - **Trail logic is plain TypeScript,** so it can be tested without Angular or a map.
@@ -151,16 +152,55 @@ Branch: `phase-3-design`
 ## Phase 4: Follow a trail
 Click any dot, and a card shows a picture, the title and a short summary of the place that was edited. In a trail, next and back move the camera from place to place.
 
-Measured on 199 places of real trails: 94% have a few words in English on Wikidata, 77% have an English article with an introduction, 66% have a picture there, and 6% have no English text at all. So the card has to look good without a picture and without a text.
+Branch: `phase-4-cards`
 
-- [ ] Load the short description, two sentences and a picture for the places of a chosen trail, through the shared request limit
-- [ ] Measure how many single edits have a description, a summary and a picture. The numbers above only cover trails
-- [ ] The card for every dot, also for single edits, with the time of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
-- [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
-- [ ] Single edits can be reached by keyboard too. Trails already are, through the list, but single edits are only on the map
-- [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
-- [ ] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
-- [ ] A trail that grows while somebody is reading it
+- [x] Measure how many single edits have a description, a summary and a picture. All dots on the map at one moment, 162 places in trails and 118 single edits:
+
+  | | Trails | Single edits |
+  |---|---|---|
+  | A few words in English on Wikidata | 98% | 94% |
+  | An English article with an introduction | 85% | 85% |
+  | No English text at all | 2% | 6% |
+  | A photo, in the English or the edited article | 94% | 77% |
+  | Only a map, a flag or a coat of arms | 3% | about 14% |
+
+  - Photos and drawings were told apart by their file names, so those two lines are estimates. An earlier sample of 199 trail places had fewer pictures: 66%, in English articles only.
+  - The text comes from the English article. Without one, the card shows the introduction of the edited article in its own language, with a note that there is no English article. All 280 places had one of the two. The few English words from Wikidata stand above it.
+  - The picture comes from the English article, then from the edited one, without maps, flags and coats of arms. Its credit names the author and the licence, and links to the photo's own page. That is the one exception to the rule about usernames: the authors published their photo under that name, and most licences ask for it. It says nothing about who is editing, and is never stored or logged. The card also has to look good without a picture.
+  - Wikipedia refused some of the requests of this measurement and asked to wait 5 to 42 seconds. So a card loads when it is opened, and not for every dot in advance.
+- [x] Load the short description, two sentences and a picture for one place, through the shared request limit
+  - Only when a card is opened. Pointing at a dot loads nothing.
+  - Cards come before the background work, which may use 45 of our 60 requests a minute. Before, some cards waited 10 seconds or more in the first minute. Now the text takes about 0.4 seconds.
+- [x] Choose the card's look: five designs in the running app, with real places and a temporary switch between them, after looking at how others do it. They follow the look of the map: calm, old lettering, thin gold lines, and nothing around it. Each is also tried without a picture and with a text in another language. For the computer only
+  - [x] Where it goes: at the left edge of the map, only as high as its text, and joined to its dot by a thin line. Six rough sketches were compared, and the last two also with real data. Beside the dot, the note covered the middle of the map and changed sides while following a trail. A strip was too plain, a full column too empty, and text on top of a photo cannot be read when the photo is bright.
+  - [x] How it looks: like an entry in the index of an atlas, with a double gold line, the position and a large first letter. The photo stands below the words and fades into the dark, so the words stay still while it loads, and there is no gap without one. Also tried: an engraving, a framed plate, a museum label, and a large photo on top.
+  - Back and Next stand at the top, so that they stay in place however long the text is.
+- [x] Two faults in the texts: a note such as "for other monasteries, see…" is not a description, and some pronunciations in brackets are still there
+  - In 753 real introductions, 63 had a pronunciation or what was left of one, and now none. Names in other languages stay. Before, 23 of them were lost with the bracket.
+- [x] The card for every dot, also for single edits, with the time and the language of the edit, a link to the article, and credit for the text and the picture as their licences ask. The map does not fly to a single edit
+  - It only moves aside if the card would cover the dot, and back when the card closes, unless the visitor has moved it.
+  - Choosing a trail in the list still shows the whole trail first. A button below its sentence opens the first place.
+- [x] Sentences with better places, such as "Schools in Massachusetts, United States" or "Places, mostly in Central Europe", instead of "across 5 countries"
+  - On 124 trails from eight different times, 50 name a part of a country, and 15 a region or a continent. Before, 27 named no country at all.
+  - It costs no extra requests, and the first sentence comes sooner: after about 2.7 seconds instead of 4.2.
+- [x] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
+  - The name is in the language of the edited article. English names would need more requests, and the original ones have their own charm.
+- [x] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
+  - A chosen trail counts too, because the map would otherwise fly away from it. This never shortens the usual 15 minutes.
+- [x] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
+  - The opened place loads first, then the next 5 as one group, and 5 more when 2 are left. Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
+  - A trail of 14 places takes 13 requests instead of 42, and after the first place the text is there at once.
+- [x] A trail that grows while somebody is reading it
+  - The text and the map stay still. The new number glows for a moment, and so does Next if there was no next place before.
+- [x] Trails can be read with the keyboard alone, and the focus never gets lost
+  - → also starts a chosen trail, so that one key does the whole trip. While the map itself is selected, → still moves the map. The button that starts a trail is also the next stop after the chosen trail in the list, because screen readers often keep the arrow keys for themselves.
+  - Opened by keyboard, the note gets the focus, so that screen readers read it out. Closing it returns to the trail in the list.
+  - Single edits are only for the mouse and touch.
+  - No shortcuts with letters. They get in the way of screen readers and voice control.
+- [x] The card on phones
+  - Upright, it covers the list and the lower part of the map. A strip of the map stays free for the dot, so the card never covers all of it. With the phone on its side, it takes the place of the list.
+  - Three designs were compared at phone size. Below an unchanged map, the photo could only be seen after scrolling, and a small card on a full map had room for three lines of text.
+  - On small screens, the button that starts a trail is in the list, because the sentence already takes much of the map.
 
 **Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
 
@@ -175,6 +215,8 @@ Measured on 199 places of real trails: 94% have a few words in English on Wikida
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
 - [ ] Performance budget for loading, smoothness and memory
 - [ ] GitHub Actions: lint, tests and build on every push
+- [ ] Loading ahead leaves requests for opened notes. Whoever hops between trails uses up the 60 requests of a minute after about three notes, and the next ones have no text for up to 40 seconds
+  - Idea: load ahead only after the first press of Next or a few seconds on a note, and stop while fewer than 20 requests are left.
 
 **Done when** all checks pass on GitHub.
 
@@ -188,6 +230,7 @@ Measured on 199 places of real trails: 94% have a few words in English on Wikida
 ## Later
 - AI that words the sentences. Only if the templates turn out dull in 2.3. It would get the facts we already found and could only choose words, never add facts. The open question is where it runs: a key in the browser is public, so it needs a small server or an AI built into the browser
 - Clicking a place to see its name in every language
+- A second link in the note to the edited article itself, such as "Read in Polish"
 - Asking the API for new edits every 20–30 seconds instead of using the feed, to save data on phones
 
 ## Known limits

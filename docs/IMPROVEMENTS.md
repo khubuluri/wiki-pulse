@@ -4,6 +4,9 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Take out only the pronunciation](#take-out-only-the-pronunciation) | 63 of 753 texts faulty | 0 found |
+| [Load the next places ahead](#load-the-next-places-ahead) | Up to 0.9 seconds for each text, or more than 8 | At once |
+| [Ask Wikidata a faster question](#ask-wikidata-a-faster-question) | 4.2 seconds to the first sentence | 2.7 seconds |
 | [Recover after opening offline](#recover-after-opening-offline) | 28 seconds to the first trails | 3 to 4 seconds |
 | [Keep the lights of a trail apart](#keep-the-lights-of-a-trail-apart) | 27 towns seen as 1 light | 9 lights |
 | [Keep the trails lighting up](#keep-the-trails-lighting-up) | None lit while the mouse sent signals | A new one every 5 seconds |
@@ -14,6 +17,34 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Take out only the pronunciation
+*29 December 2026*
+
+- **Problem:** some texts began like "Durham ( DURR-əm, locally ) is…" or "Nueva York (en inglés: ), …".
+- **Cause:** the app only looked for the word "pronunciation" in a bracket, and then deleted the whole bracket. Most brackets don't have that word, and Wikipedia often takes out the sounds but leaves the words around them. Useful names, such as "German: Kuttenberg", were lost too.
+- **Fix:** the bracket is split into its parts, and only those about the pronunciation go, in all languages of the app. A sentence also counts as finished only once its brackets are closed.
+- **Result:** in 753 introductions of articles edited that day, 63 were faulty before, and the same check now finds none. In 23 texts, a bracket with a useful name came back.
+- **What it does not solve:** mistakes in the article itself, such as a bracket that is never closed.
+
+## Load the next places ahead
+*29 December 2026*
+
+- **Problem:** going through a trail meant waiting at every place, and in a long trail some places took more than 8 seconds.
+- **Cause:** every place was loaded only when it was opened, with up to three requests of its own: the article, its English version and the photo's licence. A trail of 14 places could use up most of the app's limit of 60 requests a minute, which most likely caused the long waits.
+- **Fix:** after the opened place, the next five are loaded together, and five more when only two are left. What is asked at the same moment, in the same way, leaves as one request. The photos of the next two places are fetched too.
+- **Result:** old and new version side by side, on the same trail of 14 places, with 2.5 seconds for each: 13 requests instead of 42. The text of every place after the first was there at once, instead of after 0.4 to 0.9 seconds, and none was missing. Before, two had not appeared after 8 seconds. Asking for five places took about as long as asking for one, roughly 0.2 seconds.
+- **What it does not solve:** the first place still takes about half a second. In a quick run, with 0.7 seconds for each place, one early photo was half a second late. Places before the opened one are not loaded ahead.
+
+## Ask Wikidata a faster question
+*29 December 2026*
+
+- **Problem:** I wanted sentences to name smaller areas, such as Bavaria instead of Germany. Adding them to the question that the app asks Wikidata about each group of places took 7.8 seconds instead of 2.4.
+- **First idea, dropped:** asking for the areas in a second request. That was fast, but it would have added a request for every group of places, for as long as the page is open.
+- **Cause:** the question named the places once, and then combined several searches. Wikidata probably ran each search over far more entries than those places. The old question had the same fault, so it was slow too.
+- **Fix:** each part of the question names the places itself.
+- **What went wrong on the way:** the first comparison looked even better, but Wikidata had refused every question, and all sentences said "Various places". Angular does not encode semicolons in addresses, and the question was cut off at one. It has none now, and a test keeps it that way.
+- **Result:** with the areas included, most answers take 0.3 to 0.8 seconds instead of about 2.1. In three runs with both versions side by side, the first sentence appeared after 2.6 to 2.8 seconds instead of 4.1 to 4.3. The number of requests stayed the same.
 
 ## Recover after opening offline
 *28 December 2026*

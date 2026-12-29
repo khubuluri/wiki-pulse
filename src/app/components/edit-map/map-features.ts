@@ -116,6 +116,14 @@ function pathOf({ stops }: Trail): Position[] {
   });
 }
 
+/** How close the map comes to the places of a trail: half of the hops are shorter than this. */
+export function zoomForHops(trail: Trail, pixels: number, worldPixels: number): number {
+  const points = pathOf(trail).map(toWorld);
+  const hops = points.slice(1).map((point, i) => distance(points[i], point));
+  const typical = hops.sort((a, b) => a - b)[Math.floor(hops.length / 2)];
+  return Math.log2(pixels / (typical * worldPixels));
+}
+
 /** Always bends to the same side of the direction of travel, so there and back are two lines. */
 function curve(start: Position, end: Position): Position[] {
   const [x1, y1] = toWorld(start);

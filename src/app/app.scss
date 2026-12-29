@@ -52,6 +52,11 @@ main {
   overflow-y: auto;
   scrollbar-color: color-mix(in srgb, var(--quiet) 35%, transparent) transparent;
   scrollbar-width: thin;
+
+  // Only on a wide screen, the note leaves room for the list.
+  &.behind-note {
+    visibility: hidden;
+  }
 }
 
 .moment,
@@ -86,7 +91,7 @@ main {
   text-wrap: balance;
 }
 
-.caption {
+.about {
   position: absolute;
   z-index: 1;
   right: 1.25rem;
@@ -94,11 +99,48 @@ main {
   bottom: 4rem;
   left: 1.25rem;
   max-width: 30rem;
-  margin: 0;
-  text-wrap: balance;
   font: 400 1.2rem/1.25 var(--title-font);
   // The map underneath can still be dragged and clicked.
   pointer-events: none;
+}
+
+.caption {
+  margin: 0;
+  text-wrap: balance;
+}
+
+// Smaller screens have it in the list, because the sentence already takes much of their map.
+.follow {
+  display: none;
+  margin-top: 0.7rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--quiet);
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--back) 75%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover {
+    background: color-mix(in srgb, var(--quiet) 25%, var(--back));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+
+@media (orientation: landscape) and (width >= 70rem) {
+  .follow {
+    display: inline-block;
+  }
+
+  .panel.behind-note {
+    visibility: visible;
+  }
 }
 
 .fade-in {
@@ -211,16 +253,30 @@ main {
   .map {
     position: absolute;
     inset: 0;
+
+    // Darker behind the list, with a soft edge. Not part of the list, because the edge would get
+    // between the mouse and the dots.
+    &::after {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: var(--list-width);
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--back) 88%, transparent) 5rem
+      );
+      content: '';
+      pointer-events: none;
+    }
   }
 
-  .caption {
+  .about {
     right: calc(var(--covered) + 1rem);
     bottom: 2.75rem;
     left: 2rem;
     font-size: clamp(1.2rem, 1.75vw, 1.6rem);
   }
 
-  // The map only gets darker towards the edge.
   .panel {
     position: absolute;
     z-index: 2;
@@ -228,15 +284,10 @@ main {
     right: 0;
     bottom: 0;
     box-sizing: border-box;
-    width: var(--list-width);
-    padding: 1rem 1rem 0 4rem;
+    width: var(--covered);
+    padding: 1rem 1rem 0;
     // Keeps a long list off the switch and the map credits.
     border-bottom: 4.75rem solid transparent;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--back) 88%, transparent) 5rem
-    );
   }
 }
 
@@ -246,11 +297,11 @@ main {
     padding: 1rem 1.25rem;
   }
 
-  .caption {
+  .about {
     left: 1.25rem;
   }
 
   .panel {
-    padding: 0.25rem 0.5rem 0 3rem;
+    padding: 0.25rem 0.5rem 0 0;
   }
 }

@@ -25,7 +25,7 @@ const BATCH_WINDOW_MS = 2_000;
 /** The query is part of the web address, which has a maximum length. */
 const MAX_IDS_PER_REQUEST = 50;
 const RETRY_MS = 30_000;
-const UNKNOWN: PlaceFacts = { kinds: [], countries: [] };
+const UNKNOWN: PlaceFacts = { kinds: [], countries: [], parts: [] };
 
 /** Finds out what the places in trails are, and where. Other places are never asked about. */
 @Injectable({ providedIn: 'root' })

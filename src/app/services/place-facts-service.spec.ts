@@ -113,7 +113,7 @@ describe('PlaceFactsService', () => {
     show(trail('Q1', 'Q2', 'Q3'));
     fail(queriesAfter(BATCH_WINDOW_MS)[0]);
     // Unknown for now, so that trails can already be described.
-    expect(service.factsById().get('Q1')).toEqual({ kinds: [], countries: [] });
+    expect(service.factsById().get('Q1')).toEqual({ kinds: [], countries: [], parts: [] });
     expect(queriesAfter(RETRY_MS - 1)).toEqual([]);
     fail(queriesAfter(1)[0]);
     fail(queriesAfter(RETRY_MS)[0]);

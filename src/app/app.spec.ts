@@ -3,6 +3,8 @@ import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/test
 import { FakeEventSource, fakePlayback, fakeRecentEdits, recentChange } from '../testing';
 import { App } from './app';
 import { DescribedTrail } from './models/described-trail';
+import { Place } from './models/place';
+import { Trail } from './models/trail';
 import { DescribedTrailsService } from './services/described-trails-service';
 import { EditFeedService } from './services/edit-feed-service';
 import { HighlightService } from './services/highlight-service';
@@ -64,7 +66,12 @@ describe('App', () => {
     const lit = signal<{ editor: string } | undefined>(undefined);
     TestBed.overrideProvider(DescribedTrailsService, { useValue: { trails: signal(described) } });
     TestBed.overrideProvider(HighlightService, {
-      useValue: { trail: lit, selected: signal(undefined), hovered: signal(undefined) },
+      useValue: {
+        trail: lit,
+        selected: signal(undefined),
+        hovered: signal(undefined),
+        opened: signal(undefined),
+      },
     });
     playback.playhead.set(new Date());
     const fixture = TestBed.createComponent(App);
@@ -111,20 +118,78 @@ describe('App', () => {
     expect(isLit()).toBe(false);
   });
 
-  it('closes the chosen trail with Escape, and does nothing without one', () => {
-    const selected = signal<string | undefined>('A');
-    const set = vi.spyOn(selected, 'set');
-    TestBed.overrideProvider(HighlightService, {
-      useValue: { trail: signal(undefined), selected, hovered: signal(undefined) },
+  describe('a chosen trail', () => {
+    const place: Place = {
+      id: 'Q994',
+      language: 'en',
+      title: 'Tbilisi',
+      longitude: 44.8,
+      latitude: 41.7,
+    };
+    const trail: Trail = { editor: 'A', stops: [{ place, time: new Date() }] };
+    const described = { editor: 'A', color: '', text: { subject: '', detail: '', sentence: 'A.' } };
+    let highlight: HighlightService;
+    let page: HTMLElement;
+    let update: () => Promise<unknown>;
+
+    beforeEach(async () => {
+      TestBed.overrideProvider(DescribedTrailsService, {
+        useValue: { trails: signal([described]) },
+      });
+      TestBed.overrideProvider(TrailService, {
+        useValue: {
+          trails: signal([trail]),
+          places: signal([place]),
+          now: signal(new Date()),
+          recentCount: signal(0),
+          kept: signal(undefined),
+          isQuiet: signal(false),
+          lastEdit: () => undefined,
+        },
+      });
+      const fixture = TestBed.createComponent(App);
+      highlight = TestBed.inject(HighlightService);
+      page = fixture.nativeElement as HTMLElement;
+      update = () => fixture.whenStable();
+      await update();
     });
-    TestBed.createComponent(App);
-    const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
-    press('a');
-    expect(selected()).toBe('A');
-    press('Escape');
-    expect(selected()).toBeUndefined();
-    press('Escape');
-    expect(set).toHaveBeenCalledTimes(1);
+
+    it('can be followed from its first place, whose note replaces the sentence', async () => {
+      highlight.hovered.set('A');
+      await update();
+      expect(page.querySelector('.caption')).not.toBeNull();
+      // Pointing at a trail is not choosing it.
+      expect(page.querySelector('.follow')).toBeNull();
+
+      highlight.selected.set('A');
+      await update();
+      const follow = page.querySelector<HTMLElement>('.about .follow')!;
+      // The keyboard and screen readers have their own in the list.
+      expect(follow.getAttribute('tabindex')).toBe('-1');
+      expect(follow.getAttribute('aria-hidden')).toBe('true');
+      follow.click();
+      expect(highlight.isKeyboardInNote()).toBe(false);
+      await update();
+      expect(highlight.opened()).toMatchObject({ place, editor: 'A' });
+      expect(page.querySelector('.caption')).toBeNull();
+      // On small screens, the note covers the list, which must not be reached by accident.
+      expect(page.querySelector('.panel')?.classList).toContain('behind-note');
+      highlight.stepBack();
+      await update();
+      expect(page.querySelector('.panel')?.classList).not.toContain('behind-note');
+    });
+
+    it('closes with Escape, after its note', () => {
+      const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+      highlight.open(place, 'A');
+      press('a');
+      expect(highlight.opened()).toBeDefined();
+      press('Escape');
+      expect(highlight.opened()).toBeUndefined();
+      expect(highlight.selected()).toBe('A');
+      press('Escape');
+      expect(highlight.selected()).toBeUndefined();
+    });
   });
 
   it('has the trails before the map, for the keyboard', () => {
@@ -163,6 +228,7 @@ describe('App', () => {
         trails,
         now: signal(new Date()),
         recentCount: signal(0),
+        kept: signal(undefined),
         isQuiet: signal(false),
       },
     });

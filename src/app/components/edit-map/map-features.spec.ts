@@ -1,7 +1,7 @@
 import { Place } from '../../models/place';
 import { Trail } from '../../models/trail';
 import { trailColor } from '../../services/trail-colors';
-import { toBounds, toDots, toLight, toLine } from './map-features';
+import { toBounds, toDots, toLight, toLine, zoomForHops } from './map-features';
 
 const place = (id: string, longitude: number, latitude = 0): Place => ({
   id,
@@ -24,6 +24,23 @@ describe('toBounds', () => {
   it('spans the Pacific, not the rest of the world', () => {
     const places = [place('Tokyo', 140, 35), place('Los Angeles', -118, 34)];
     expect(toBounds(trail('A', ...places))).toEqual([140, 34, 242, 35]);
+  });
+});
+
+describe('zoomForHops', () => {
+  const zoom = (...longitudes: number[]) =>
+    zoomForHops(trail('A', ...longitudes.map((at) => place(`${at}`, at))), 100, 500);
+
+  it('gives the usual hop this many pixels', () => {
+    // A tenth of the world is 50 pixels wide at zoom 0, and 100 at zoom 1.
+    expect(zoom(0, 36)).toBeCloseTo(1);
+    expect(zoom(0, 18)).toBeCloseTo(2);
+    // One long hop does not count.
+    expect(zoom(0, 18, 36, 160)).toBeCloseTo(2);
+  });
+
+  it('takes the short way over the Pacific', () => {
+    expect(zoom(171, -171)).toBeCloseTo(2);
   });
 });
 

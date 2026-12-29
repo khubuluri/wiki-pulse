@@ -1,9 +1,9 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { endWith, filter, map, switchMap, take, takeWhile, tap } from 'rxjs';
 import { articleKey } from '../models/article';
 import { Place } from '../models/place';
-import { PlacedEdit, Trail } from '../models/trail';
+import { PlacedEdit, Trail, TrailStop } from '../models/trail';
 import { WikiEdit } from '../models/wiki-edit';
 import { ConfirmedPlacesService } from './confirmed-places-service';
 import { EditsService } from './edits-service';
@@ -20,6 +20,9 @@ const QUIET_KEEP_MS = 35 * 60_000;
 const SPARE_MS = 10 * 60_000;
 /** An edit counts as new for this long. Checking its place can take a few seconds. */
 const NEW_MS = 60_000;
+
+/** What somebody is looking at: a whole trail, or a single place. */
+export type Kept = { readonly editor: string } | { readonly place: Place };
 
 /** Joins edits with the places they are about, and finds what is happening now. */
 @Injectable({ providedIn: 'root' })
@@ -88,24 +91,51 @@ export class TrailService {
   /** How long trails and places stay after their last edit. */
   readonly keepMs = computed(() => (this.isQuiet() ? QUIET_KEEP_MS : MAX_GAP_MS));
 
+  /** Stays on the map for as long as this is set, however old it gets. */
+  readonly kept = signal<Kept | undefined>(undefined);
+
+  /** Still grows. Once its edits are forgotten, it stays as it was. */
+  private readonly keptTrail = linkedSignal<
+    { editor?: string; all: readonly Trail[] },
+    Trail | undefined
+  >({
+    source: () => {
+      const kept = this.kept();
+      return { editor: kept && 'editor' in kept ? kept.editor : undefined, all: this.allTrails() };
+    },
+    computation: ({ editor, all }, previous) => {
+      if (!editor) return undefined;
+      const own = all.filter((trail) => trail.editor === editor);
+      const before = previous?.value;
+      if (before?.editor !== editor) return own.at(-1);
+      // Meanwhile, the editor may have started another one.
+      return own.find((trail) => hasStop(trail, before.stops[0])) ?? before;
+    },
+  });
+
   /**
-   * The lit trails. In a quiet hour an editor can have two, and then only the newest is shown.
+   * The lit trails, and the kept one. An editor can have two, and then only the kept or the newest
+   * one is shown.
    * Most edits change neither these nor the places, and then the map is not drawn again.
    */
   readonly trails = computed<readonly Trail[]>(
     () => {
       const lit = this.allTrails().filter((trail) => isLit(trail, this.now(), this.keepMs()));
-      return [...new Map(lit.map((trail) => [trail.editor, trail])).values()];
+      const kept = this.keptTrail();
+      const shown = kept ? [...lit, kept] : lit;
+      return [...new Map(shown.map((trail) => [trail.editor, trail])).values()];
     },
     { equal: (a, b) => isSameList(a, b, isSameTrail) },
   );
 
-  /** Places in a lit trail, and any others edited recently. Each appears once. */
+  /** Places in a shown trail, the kept one, and any others edited recently. Each appears once. */
   readonly places = computed<readonly Place[]>(
     () => {
       const oldest = this.now().getTime() - this.keepMs();
       const recent = this.editsAtPlaces().filter(({ time }) => time.getTime() >= oldest);
-      const shown = [...this.trails().flatMap(({ stops }) => stops), ...recent];
+      const kept = this.kept();
+      const keptPlace = kept && 'place' in kept ? [kept] : [];
+      const shown = [...keptPlace, ...this.trails().flatMap(({ stops }) => stops), ...recent];
       return [...new Map(shown.map(({ place }) => [place.id, place])).values()];
     },
     { equal: (a, b) => isSameList(a, b, Object.is) },
@@ -127,6 +157,16 @@ export class TrailService {
     );
   }
 
+  /** The newest edit of a place that we still know. Its article can be in any language. */
+  lastEdit(placeId: string): Omit<PlacedEdit, 'editor'> | undefined {
+    return this.editsAtPlaces()
+      .filter(({ place }) => place.id === placeId)
+      .reduce<Omit<PlacedEdit, 'editor'> | undefined>(
+        (last, { place, time }) => (last && last.time > time ? last : { place, time }),
+        undefined,
+      );
+  }
+
   private forgetOldEdits(): void {
     const oldest = new Date(this.now().getTime() - this.keepMs() - SPARE_MS);
     const placeByArticle = this.placeByArticle();
@@ -137,6 +177,10 @@ export class TrailService {
 
 function isSameList<T>(a: readonly T[], b: readonly T[], isSame: (a: T, b: T) => boolean): boolean {
   return a.length === b.length && a.every((item, index) => isSame(item, b[index]));
+}
+
+function hasStop({ stops }: Trail, { place, time }: TrailStop): boolean {
+  return stops.some((stop) => stop.place.id === place.id && stop.time.getTime() === time.getTime());
 }
 
 function isSameTrail(a: Trail, b: Trail): boolean {
