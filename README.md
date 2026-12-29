@@ -6,7 +6,7 @@
 
 When one person edits Wikipedia articles about several places, Wiki Pulse joins them with a glowing line and says what is going on: "Someone is working through theatres in Spain. 3 articles in 10 minutes."
 
-**[Open the app](https://khubuluri.github.io/wiki-pulse/)** · [What I measured and improved](docs/IMPROVEMENTS.md)
+[Run it](#run-it) · [What I measured and improved](docs/IMPROVEMENTS.md)
 
 ![The last 20 minutes of edits appear on a dark world map. A trail of theatres in Spain is chosen, and then read from place to place.](docs/wiki-pulse.webp)
 
@@ -66,7 +66,7 @@ The recent edits and the live feed come from two sources, so a feed that connect
 - **Accessibility checks** with axe-core on desktop, on a phone and in landscape.
 - **Performance budgets** for bundle size, requests, map redraws and memory.
 
-GitHub Actions runs all of them and ESLint on every push, and only publishes the app when they pass.
+GitHub Actions runs all of them and ESLint on every push.
 
 ## Run it
 
