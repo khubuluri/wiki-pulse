@@ -1,7 +1,12 @@
 import { Injectable, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { map, of, switchMap, timer } from 'rxjs';
 import { LanguageCode } from '../models/language';
 import { Place } from '../models/place';
-import { TrailService } from './trail-service';
+import { Kept, TrailService } from './trail-service';
+
+/** How long a trail or a place stays on the map after somebody looked at it. */
+const KEEP_MS = 60_000;
 
 /** The place whose note is open. */
 export interface OpenedPlace {
@@ -36,7 +41,23 @@ export class HighlightService {
     () => this.find(this.hovered()) ?? this.find(this.selected()) ?? this.find(this.automatic()),
   );
 
+  /** What the visitor chose, if anything. */
+  private readonly chosen = computed<Kept | undefined>(() => {
+    const opened = this.opened();
+    const editor = this.selected();
+    if (editor) return { editor };
+    return opened && { place: opened.place };
+  });
+
   constructor() {
+    // Nothing disappears while somebody looks at it, or right after that.
+    toObservable(this.chosen)
+      .pipe(
+        switchMap((chosen) => (chosen ? of(chosen) : timer(KEEP_MS).pipe(map(() => undefined)))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((kept) => this.trailService.kept.set(kept));
+
     effect(() => {
       const editor = this.selected();
       if (editor && !this.find(editor)) this.selected.set(undefined);
@@ -47,7 +68,9 @@ export class HighlightService {
   open(place: Place, editor?: string): void {
     if (this.selected() !== editor) this.selected.set(editor);
     const last = this.trailService.lastEdit(place.id);
-    const time = last?.time ?? this.trailService.now();
+    const stop = this.find(editor)?.stops.find((stop) => stop.place.id === place.id);
+    // The edits of an old trail may already be forgotten.
+    const time = last?.time ?? stop?.time ?? this.trailService.now();
     this.opened.set({ place, time, language: (last?.place ?? place).language, editor });
   }
 

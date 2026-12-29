@@ -21,7 +21,7 @@ describe('TrailList', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: TrailService, useValue: { trails: lit } }],
+      providers: [{ provide: TrailService, useValue: { trails: lit, kept: signal(undefined) } }],
     });
     highlight = TestBed.inject(HighlightService);
     fixture = TestBed.createComponent(TrailList);

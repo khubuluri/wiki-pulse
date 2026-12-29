@@ -142,6 +142,7 @@ describe('App', () => {
           places: signal([place]),
           now: signal(new Date()),
           recentCount: signal(0),
+          kept: signal(undefined),
           isQuiet: signal(false),
           lastEdit: () => undefined,
         },
@@ -217,6 +218,7 @@ describe('App', () => {
         trails,
         now: signal(new Date()),
         recentCount: signal(0),
+        kept: signal(undefined),
         isQuiet: signal(false),
       },
     });

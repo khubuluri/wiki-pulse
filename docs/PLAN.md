@@ -12,7 +12,7 @@ The project should show strong Angular, data handling, design and testing.
 ## Decisions and reasons
 - **Browser only, free APIs, no data saved.** Free to host, and nothing to run or secure. The only thing kept, in the visitor's own browser, is whether they turned motion off.
 - **A trail is one editor, 3+ different places, with no gap over 15 minutes.** Two places gave more trails, but weaker ones.
-- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Editing the same place again does not count, for joining or for fading.
+- **Trails fade after 15 minutes without a new place,** so the map shows what is happening now. Only what somebody is looking at stays longer. Editing the same place again does not count, for joining or for fading.
 - **A place needs coordinates in both its article and its Wikidata entry.** Otherwise companies and people get dots: in one test, 25 of 232 places. A few real ones, such as a barracks, are lost too. If Wikidata fails, places are shown unchecked.
 - **Load the last 20 minutes on opening,** with edits and coordinates in one query per language. Without it, the first trail takes nearly 3 minutes.
 - **Then follow the live feed.** Edits are matched by language and revision ID, so none are missed or counted twice.
@@ -184,7 +184,8 @@ Branch: `phase-4-cards`
   - On 124 trails from eight different times, 50 name a part of a country, and 15 a region or a continent. Before, 27 named no country at all.
   - It costs no extra requests, and the first sentence comes sooner: after about 2.7 seconds instead of 4.2.
 - [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
-- [ ] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
+- [x] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
+  - A chosen trail counts too, because the map would otherwise fly away from it. This never shortens the usual 15 minutes.
 - [x] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
   - The opened place loads first, then the next 5 as one group, and 5 more when 2 are left. Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
   - A trail of 14 places takes 13 requests instead of 42, and after the first place the text is there at once.
@@ -209,6 +210,8 @@ Branch: `phase-4-cards`
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
 - [ ] Performance budget for loading, smoothness and memory
 - [ ] GitHub Actions: lint, tests and build on every push
+- [ ] Loading ahead leaves requests for opened notes. Whoever hops between trails uses up the 60 requests of a minute after about three notes, and the next ones have no text for up to 40 seconds
+  - Idea: load ahead only after the first press of Next or a few seconds on a note, and stop while fewer than 20 requests are left.
 
 **Done when** all checks pass on GitHub.
 

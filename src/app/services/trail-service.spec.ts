@@ -322,6 +322,66 @@ describe('TrailService', () => {
       expect(placeIds()).toEqual(['Kyoto']);
     });
 
+    describe('while somebody looks at it', () => {
+      const stops = () => service.trails().map((shown) => shown.stops.map(({ place }) => place.id));
+      const later = { at: 46, id: 'Kyoto', editor: 'B' };
+
+      // Without edits when the page opens, it is not a quiet hour.
+      beforeEach(() => TestBed.tick());
+
+      it('keeps a trail, even when its edits are forgotten', () => {
+        load(...trail);
+        service.kept.set({ editor: 'A' });
+        expect(stops()).toEqual([['Porto', 'Lisbon', 'Faro']]);
+        load(...trail, later);
+        TestBed.tick();
+        expect(recent.edits().map(({ title }) => title)).toEqual(['Kyoto']);
+        expect(stops()).toEqual([['Porto', 'Lisbon', 'Faro']]);
+        expect(placeIds()).toContain('Porto');
+
+        service.kept.set(undefined);
+        expect(stops()).toEqual([]);
+        expect(placeIds()).toEqual(['Kyoto']);
+      });
+
+      it('never takes a trail away early', () => {
+        load(...trail);
+        service.kept.set({ editor: 'A' });
+        service.trails();
+        service.kept.set(undefined);
+        expect(stops()).toEqual([['Porto', 'Lisbon', 'Faro']]);
+      });
+
+      it('still lets the trail grow', () => {
+        load(...trail);
+        service.kept.set({ editor: 'A' });
+        service.trails();
+        load(...trail, { at: 30, id: 'Braga' });
+        expect(stops()).toEqual([['Porto', 'Lisbon', 'Faro', 'Braga']]);
+      });
+
+      it('shows the next trail of the same editor only after that', () => {
+        load(...trail);
+        service.kept.set({ editor: 'A' });
+        service.trails();
+        load(...trail, ...[40, 41, 42].map((at) => ({ at, id: `P${at}` })));
+        expect(stops()).toEqual([['Porto', 'Lisbon', 'Faro']]);
+        service.kept.set(undefined);
+        expect(stops()).toEqual([['P40', 'P41', 'P42']]);
+      });
+
+      it('keeps a single place', () => {
+        load({ at: 0, id: 'Porto' });
+        const [place] = service.places();
+        service.kept.set({ place });
+        load(later);
+        TestBed.tick();
+        expect(placeIds()).toEqual(['Porto', 'Kyoto']);
+        service.kept.set(undefined);
+        expect(placeIds()).toEqual(['Kyoto']);
+      });
+    });
+
     it('hides edits that have not been played yet', () => {
       load(...trail);
       playback.playhead.set(new Date(START + 10 * 60_000));

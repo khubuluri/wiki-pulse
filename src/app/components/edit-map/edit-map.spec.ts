@@ -120,6 +120,7 @@ describe('EditMap', () => {
           provide: TrailService,
           useValue: {
             trails: lit,
+            kept: signal(undefined),
             isNew: (placeId: string) => isNew(placeId),
             now: signal(new Date()),
             lastEdit: () => undefined,

@@ -58,6 +58,7 @@ describe('PlaceNote', () => {
           provide: TrailService,
           useValue: {
             trails,
+            kept: signal(undefined),
             now: signal(new Date(start.getTime() + 5 * 60_000)),
             lastEdit: (id: string) => ({ place: place(id), time: start }),
           },

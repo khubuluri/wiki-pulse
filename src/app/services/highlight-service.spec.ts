@@ -3,21 +3,25 @@ import { TestBed } from '@angular/core/testing';
 import { Place } from '../models/place';
 import { Trail } from '../models/trail';
 import { HighlightService } from './highlight-service';
-import { TrailService } from './trail-service';
+import { Kept, TrailService } from './trail-service';
 
 const trail = (editor: string): Trail => ({ editor, stops: [] });
 
 describe('HighlightService', () => {
   const trails = signal<readonly Trail[]>([]);
+  const kept = signal<Kept | undefined>(undefined);
   let service: HighlightService;
   const now = new Date('2026-12-28T10:00:00Z');
   const lastEdit = vi.fn();
 
   beforeEach(() => {
     lastEdit.mockReset();
+    kept.set(undefined);
     trails.set(['pointed', 'clicked', 'automatic'].map(trail));
     TestBed.configureTestingModule({
-      providers: [{ provide: TrailService, useValue: { trails, now: signal(now), lastEdit } }],
+      providers: [
+        { provide: TrailService, useValue: { trails, kept, now: signal(now), lastEdit } },
+      ],
     });
     service = TestBed.inject(HighlightService);
   });
@@ -72,6 +76,53 @@ describe('HighlightService', () => {
       lastEdit.mockReturnValue(undefined);
       service.open(tbilisi);
       expect(service.opened()).toMatchObject({ time: now, language: 'en' });
+    });
+
+    it('knows the time of a place in an old trail, whose edits are forgotten', () => {
+      const time = new Date('2026-12-28T09:20:00Z');
+      trails.set([{ editor: 'clicked', stops: [{ place: tbilisi, time }] }]);
+      service.open(tbilisi, 'clicked');
+      expect(service.opened()?.time).toEqual(time);
+    });
+
+    describe('keeps what it is about on the map', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      const keptAfter = (ms: number) => {
+        TestBed.tick();
+        vi.advanceTimersByTime(ms);
+        return kept();
+      };
+
+      it('while it is open, and for a minute after', () => {
+        service.open(tbilisi);
+        expect(keptAfter(60 * 60_000)).toEqual({ place: tbilisi });
+        service.stepBack();
+        expect(keptAfter(59_999)).toEqual({ place: tbilisi });
+        expect(keptAfter(1)).toBeUndefined();
+      });
+
+      it('with the whole trail, also when only the trail is chosen', () => {
+        service.open(tbilisi, 'clicked');
+        expect(keptAfter(0)).toEqual({ editor: 'clicked' });
+        service.stepBack();
+        expect(keptAfter(60 * 60_000)).toEqual({ editor: 'clicked' });
+        service.stepBack();
+        expect(keptAfter(60_000)).toBeUndefined();
+      });
+
+      it('and only the last one', () => {
+        service.open(tbilisi, 'clicked');
+        keptAfter(0);
+        service.stepBack();
+        service.stepBack();
+        keptAfter(30_000);
+        service.open(tbilisi);
+        expect(keptAfter(0)).toEqual({ place: tbilisi });
+        // The minute of the one before does not end this one.
+        expect(keptAfter(60_000)).toEqual({ place: tbilisi });
+      });
     });
 
     it('lights up its trail, and puts out another one for a single edit', () => {
