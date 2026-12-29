@@ -172,6 +172,11 @@ describe('App', () => {
       await update();
       expect(highlight.opened()).toMatchObject({ place, editor: 'A' });
       expect(page.querySelector('.caption')).toBeNull();
+      // On small screens, the note covers the list, which must not be reached by accident.
+      expect(page.querySelector('.panel')?.classList).toContain('behind-note');
+      highlight.stepBack();
+      await update();
+      expect(page.querySelector('.panel')?.classList).not.toContain('behind-note');
     });
 
     it('closes with Escape, after its note', () => {

@@ -40,6 +40,8 @@ export class PlaceNote {
   readonly freeWidth = input.required<number>();
 
   protected readonly highlight = inject(HighlightService);
+  /** Scrolls on small screens. */
+  private readonly rest = viewChild.required<ElementRef<HTMLElement>>('rest');
   private readonly article = viewChild.required<ElementRef<HTMLElement>>('article');
   private readonly now = inject(TrailService).now;
   private readonly detailsService = inject(PlaceDetailsService);
@@ -93,6 +95,10 @@ export class PlaceNote {
       // The opened place comes first.
       if (!this.details.isLoading())
         this.detailsService.loadAhead(this.stops().slice(this.index() + 1));
+    });
+    effect(() => {
+      this.place();
+      this.rest().nativeElement.scrollTop = 0;
     });
     afterNextRender(() => {
       if (this.highlight.isKeyboardInNote()) this.focus();

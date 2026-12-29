@@ -43,58 +43,60 @@
     </nav>
   }
   <button type="button" class="close" aria-label="Close" (click)="highlight.stepBack()">×</button>
-  <!-- Screen readers read out each new place, once all of it is there. -->
-  <div class="words" aria-live="polite" [attr.aria-busy]="details.isLoading()">
+  <div #rest class="rest">
+    <!-- Screen readers read out each new place, once all of it is there. -->
+    <div class="words" aria-live="polite" [attr.aria-busy]="details.isLoading()">
+      @if (details.error()) {
+        <h2 id="place-title" [lang]="place().language">{{ place().title }}</h2>
+        <p class="coordinates">{{ coordinates() }}</p>
+        <p class="text">The article could not be loaded.</p>
+      } @else if (details.value(); as details) {
+        <h2 id="place-title" [lang]="details.language">{{ details.title }}</h2>
+        @if (details.description) {
+          <p class="description">{{ details.description }}</p>
+        }
+        <p class="coordinates">{{ coordinates() }}</p>
+        @if (details.text) {
+          <p class="text first" [lang]="details.language">{{ details.text }}</p>
+        }
+        @if (details.language !== 'en') {
+          <p class="other">There is no English text about this place.</p>
+        }
+      } @else {
+        <h2 id="place-title" [lang]="place().language">{{ place().title }}</h2>
+        <p class="coordinates">{{ coordinates() }}</p>
+        <p class="text waiting">Opening the article…</p>
+      }
+    </div>
     @if (details.error()) {
-      <h2 id="place-title" [lang]="place().language">{{ place().title }}</h2>
-      <p class="coordinates">{{ coordinates() }}</p>
-      <p class="text">The article could not be loaded.</p>
+      <p class="links">
+        <button type="button" (click)="tryAgain()">Try again</button>
+        <span>{{ edited() }}</span>
+      </p>
     } @else if (details.value(); as details) {
-      <h2 id="place-title" [lang]="details.language">{{ details.title }}</h2>
-      @if (details.description) {
-        <p class="description">{{ details.description }}</p>
+      @if (details.picture !== null) {
+        <figure [style.aspect-ratio]="shape(details.picture)">
+          @if (details.picture; as picture) {
+            <img
+              alt=""
+              animate.enter="appearing"
+              [src]="picture.url"
+              [class.tall]="picture.height > picture.width"
+            />
+          }
+        </figure>
       }
-      <p class="coordinates">{{ coordinates() }}</p>
-      @if (details.text) {
-        <p class="text first" [lang]="details.language">{{ details.text }}</p>
+      <p class="links">
+        <a target="_blank" rel="noopener" [href]="details.url">Read on Wikipedia</a>
+        <span>{{ edited() }}</span>
+      </p>
+      @if (details.picture; as picture) {
+        <p class="credit">
+          <a target="_blank" rel="noopener" [href]="picture.pageUrl"
+            >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
+          >
+        </p>
       }
-      @if (details.language !== 'en') {
-        <p class="other">There is no English text about this place.</p>
-      }
-    } @else {
-      <h2 id="place-title" [lang]="place().language">{{ place().title }}</h2>
-      <p class="coordinates">{{ coordinates() }}</p>
-      <p class="text waiting">Opening the article…</p>
     }
   </div>
-  @if (details.error()) {
-    <p class="links">
-      <button type="button" (click)="tryAgain()">Try again</button>
-      <span>{{ edited() }}</span>
-    </p>
-  } @else if (details.value(); as details) {
-    @if (details.picture !== null) {
-      <figure [style.aspect-ratio]="shape(details.picture)">
-        @if (details.picture; as picture) {
-          <img
-            alt=""
-            animate.enter="appearing"
-            [src]="picture.url"
-            [class.tall]="picture.height > picture.width"
-          />
-        }
-      </figure>
-    }
-    <p class="links">
-      <a target="_blank" rel="noopener" [href]="details.url">Read on Wikipedia</a>
-      <span>{{ edited() }}</span>
-    </p>
-    @if (details.picture; as picture) {
-      <p class="credit">
-        <a target="_blank" rel="noopener" [href]="picture.pageUrl"
-          >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
-        >
-      </p>
-    }
-  }
 </article>

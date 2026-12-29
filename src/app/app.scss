@@ -52,6 +52,11 @@ main {
   overflow-y: auto;
   scrollbar-color: color-mix(in srgb, var(--quiet) 35%, transparent) transparent;
   scrollbar-width: thin;
+
+  // Only on a wide screen, the note leaves room for the list.
+  &.behind-note {
+    visibility: hidden;
+  }
 }
 
 .moment,
@@ -104,7 +109,7 @@ main {
   text-wrap: balance;
 }
 
-// Only where there is room for the note.
+// Smaller screens have it in the list, because the sentence already takes much of their map.
 .follow {
   display: none;
   margin-top: 0.7rem;
@@ -131,6 +136,10 @@ main {
 @media (orientation: landscape) and (width >= 70rem) {
   .follow {
     display: inline-block;
+  }
+
+  .panel.behind-note {
+    visibility: visible;
   }
 }
 

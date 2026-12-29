@@ -37,7 +37,7 @@
 
 <main>
   <!-- Before the map, so that the keyboard reaches the trails first. -->
-  <section class="panel" aria-label="Trails">
+  <section class="panel" aria-label="Trails" [class.behind-note]="highlight.opened()">
     <app-trail-list [trails]="described.trails()" [emptyText]="emptyText()" />
   </section>
   <section class="map" aria-label="Map of edited articles">

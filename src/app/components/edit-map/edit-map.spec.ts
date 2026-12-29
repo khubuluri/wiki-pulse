@@ -11,6 +11,7 @@ import { PlaceDetailsService } from '../../services/place-details-service';
 import { trailColor } from '../../services/trail-colors';
 import { TrailService } from '../../services/trail-service';
 import { fakePlayback } from '../../../testing';
+import { NoteLayout } from '../place-note/note-layout';
 import { EditMap } from './edit-map';
 
 // MapLibre needs WebGL, which the test environment does not have.
@@ -96,6 +97,7 @@ describe('EditMap', () => {
   /** How much of the map lies under the list, in pixels. */
   let covered: number;
   let isTouch: boolean;
+  let layout: NoteLayout;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -106,7 +108,11 @@ describe('EditMap', () => {
     isNew = () => true;
     covered = 370;
     isTouch = false;
-    vi.stubGlobal('matchMedia', () => ({ matches: isTouch }));
+    layout = 'beside';
+    vi.stubGlobal('matchMedia', (query: string) => {
+      if (query.includes('pointer')) return { matches: isTouch };
+      return { matches: layout === 'beside' || (layout === 'list' && query.includes('35rem')) };
+    });
     // The test environment has no layout, so the notice gets its width from here.
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(
       () => mapLibre.container.clientWidth - covered,
@@ -657,6 +663,11 @@ describe('EditMap', () => {
       await finishLoading();
     });
 
+    const choose = async (editor: string) => {
+      TestBed.inject(HighlightService).selected.set(editor);
+      await fixture.whenStable();
+    };
+
     it('shows the line of the trail being pointed at, and only that one', async () => {
       expect(line()).toBeUndefined();
 
@@ -678,9 +689,8 @@ describe('EditMap', () => {
       expect(line()).toBeUndefined();
     });
 
-    it('keeps a clicked trail until an empty part of the map is clicked', async () => {
-      await pointAt(porto);
-      await fire('click');
+    it('keeps a chosen trail until an empty part of the map is clicked', async () => {
+      await choose('A');
       await pointAt();
       expect(line()).toEqual([1, 2]);
 
@@ -688,9 +698,8 @@ describe('EditMap', () => {
       expect(line()).toBeUndefined();
     });
 
-    it('flies to a clicked trail, and back to the world when it is closed', async () => {
-      await pointAt(porto);
-      await fire('click');
+    it('flies to a chosen trail, and back to the world when it is closed', async () => {
+      await choose('A');
       const latitude = tbilisi.latitude;
       expect(mapLibre.map.fitBounds.mock.calls).toEqual([
         [[1, latitude, 2, latitude], expect.objectContaining({ duration: 3000, maxZoom: 14 })],
@@ -769,9 +778,8 @@ describe('EditMap', () => {
       });
     });
 
-    it('goes back to the world when the clicked trail disappears', async () => {
-      await pointAt(porto);
-      await fire('click');
+    it('goes back to the world when the chosen trail disappears', async () => {
+      await choose('A');
       await setTrails(trail('B', faro, sagres));
       expect(mapLibre.map.flyTo).toHaveBeenCalledOnce();
     });
@@ -1003,15 +1011,63 @@ describe('EditMap', () => {
       expect(mapLibre.canvas.style.cursor).toBe('');
     });
 
-    it('does not open where there is no room for it', async () => {
-      mapLibre.container.clientWidth = 1000;
-      await pointAt(under);
-      expect(mapLibre.canvas.style.cursor).toBe('');
-      await click(under);
-      expect(note()).toBeNull();
-      await click(far);
-      expect(note()).toBeNull();
-      expect(highlight.selected()).toBe('A');
+    describe('on a phone', () => {
+      const hold = (how: 'upright' | 'on its side') => {
+        const [clientWidth, clientHeight] = how === 'upright' ? [390, 300] : [840, 340];
+        Object.assign(mapLibre.container, { clientWidth, clientHeight });
+        covered = how === 'upright' ? 0 : 360;
+        layout = how === 'upright' ? 'below' : 'list';
+      };
+      afterEach(() => {
+        mapLibre.container.clientHeight = 1000;
+      });
+      const close = [near, at('next', 61)].map((place) => ({ place, time: new Date() }));
+
+      it('keeps the dot of a trail in the strip above it', async () => {
+        hold('upright');
+        await setTrails({ ...trail, stops: close });
+        await click(near);
+        const flight = map.flyTo.mock.lastCall?.[0];
+        expect(flight.offset[0]).toBe(0);
+        // In a strip of 168 pixels, 71 below its upper edge. The middle of the map is at 150.
+        expect(flight.offset[1]).toBeCloseTo(-79.4, 1);
+        // The next place is 130 pixels away instead of 220, or it would be off the screen.
+        expect(flight.zoom).toBeCloseTo(6.51, 1);
+      });
+
+      it('has the dot of a trail in the middle beside it', async () => {
+        hold('on its side');
+        await click(near);
+        expect(map.flyTo.mock.lastCall?.[0].offset).toEqual([0, 0]);
+      });
+
+      it('only moves the map up for a single edit that it would cover', async () => {
+        hold('upright');
+        await click(at('high', 20, 9));
+        highlight.open(at('high', 20, 9));
+        await fixture.whenStable();
+        expect(map.panBy).not.toHaveBeenCalled();
+        // From 200 pixels to 98, which is 70 above the note.
+        highlight.open(at('low', 20, 20));
+        await fixture.whenStable();
+        expect(map.panBy.mock.calls).toEqual([[[0, expect.closeTo(102)], { duration: 700 }]]);
+
+        hold('on its side');
+        highlight.open(at('low', 20, 30));
+        await fixture.whenStable();
+        expect(map.panBy).toHaveBeenCalledOnce();
+      });
+
+      it('stays clear of the dot when the phone is turned', async () => {
+        hold('on its side');
+        await fire('resize');
+        highlight.open(at('low', 20, 20));
+        await fixture.whenStable();
+        expect(map.panBy).not.toHaveBeenCalled();
+        hold('upright');
+        await fire('resize');
+        expect(map.panBy).toHaveBeenCalledOnce();
+      });
     });
 
     it('flies to the places of a trail, into the middle of the free part', async () => {
@@ -1135,13 +1191,6 @@ describe('EditMap', () => {
         expect(highlight.isKeyboardInNote()).toBe(true);
         await press('ArrowRight');
         expect(highlight.opened()?.place).toBe(far);
-      });
-
-      it('does not open where there is no room for it', async () => {
-        mapLibre.container.clientWidth = 1000;
-        highlight.selected.set('A');
-        expect(await press('ArrowRight')).toBe(false);
-        expect(highlight.opened()).toBeUndefined();
       });
 
       it('moves the map for those who went there with the keyboard', async () => {

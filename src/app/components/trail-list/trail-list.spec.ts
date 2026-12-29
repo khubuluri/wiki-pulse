@@ -139,6 +139,16 @@ describe('TrailList', () => {
       expect(linesWith('[aria-pressed=true]')).toEqual([]);
     });
 
+    it('scrolls to the button that appears below a chosen trail', async () => {
+      const item = buttons()[1].parentElement!;
+      item.scrollIntoView = vi.fn(() => {
+        expect(item.querySelector('.follow')).not.toBeNull();
+      });
+      send(1, 'click');
+      await fixture.whenStable();
+      expect(item.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    });
+
     it('works with the keyboard, and keeps lines in place meanwhile', () => {
       focus(0, true);
       expect(highlight.hovered()).toBe('a');

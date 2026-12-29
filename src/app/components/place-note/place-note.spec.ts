@@ -229,6 +229,20 @@ describe('PlaceNote', () => {
       expect(title()).toBe('Gori');
     });
 
+    it('starts at the top of each place, but does not jump while somebody reads', async () => {
+      await open(first, 'A');
+      await answer();
+      const rest = find('.rest')!;
+      rest.scrollTop = 80;
+      const stops = [...trail.stops, { place: place('Poti'), time: start }];
+      trails.set([{ ...trail, stops }]);
+      await settle();
+      expect(rest.scrollTop).toBe(80);
+      buttons()[1].click();
+      await update();
+      expect(rest.scrollTop).toBe(0);
+    });
+
     it('does the same with the arrow keys, before the map gets them', async () => {
       await open(first, 'A');
       const heard = vi.fn();

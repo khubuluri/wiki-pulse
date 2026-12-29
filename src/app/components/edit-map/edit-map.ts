@@ -33,6 +33,7 @@ import { MotionService } from '../../services/motion-service';
 import { PlaybackService } from '../../services/playback-service';
 import { TrailService } from '../../services/trail-service';
 import { isSidewaysKey } from '../place-note/arrow-keys';
+import { STRIP, noteLayout } from '../place-note/note-layout';
 import { PlaceNote } from '../place-note/place-note';
 import { toBounds, toDots, toLight, zoomForHops } from './map-features';
 import { applyStyle } from './map-style';
@@ -68,10 +69,12 @@ const MAX_TRAIL_ZOOM = 14;
 const HOP_MS = 1_600;
 /** How close the map comes to a place of a trail. Never closer than its town, or further than its country. */
 const HOP_ZOOM = { min: 5, max: 13 };
-/** How far apart two places of a trail usually are on the screen then. */
+/** How far apart two places of a trail usually are on the screen then, or a third of a small one. */
 const HOP_PIXELS = 220;
-/** The left part of the map that the note lies on, and how much of the map it needs at least. */
-const NOTE = { right: 384, needs: 700 };
+/** The left part of the map that the note lies on when it is beside the free part. */
+const NOTE_RIGHT = 384;
+/** Where the dot is in the strip above the note. Slightly higher than the middle, because of the credits. */
+const IN_STRIP = 0.42;
 /** How far from the note a dot has to be. */
 const CLEAR_PIXELS = 70;
 /** How long a trail takes to light up or go out. The same as --fade in app.ts. */
@@ -235,7 +238,7 @@ export class EditMap {
   private onKey(event: KeyboardEvent): void {
     const { selected, opened } = this.highlight;
     if (event.key !== 'ArrowRight' || !isSidewaysKey(event)) return;
-    if (!selected() || opened() || !this.hasRoomForNote()) return;
+    if (!selected() || opened()) return;
     // Somebody who went to the map with the keyboard wants to move it.
     if (this.byKeyboard() && this.container().nativeElement.contains(document.activeElement))
       return;
@@ -328,8 +331,7 @@ export class EditMap {
       if (covered() === before) return;
       before = covered();
       map.jumpTo({ center: map.getCenter(), padding: listPadding(map, this.freeWidth()) });
-      const trail = this.highlight.find(this.highlight.selected());
-      if (trail) this.goToChosen(map);
+      if (this.highlight.opened() || this.highlight.selected()) this.goToChosen(map);
     });
   }
 
@@ -339,8 +341,7 @@ export class EditMap {
       const editor = this.editorAt(placeId);
       this.highlight.hovered.set(editor);
       this.showName(map, map.isMoving() ? undefined : placeId);
-      const isDot = editor ?? (this.hasRoomForNote() && placeId);
-      map.getCanvas().style.cursor = isDot ? 'pointer' : '';
+      map.getCanvas().style.cursor = placeId ? 'pointer' : '';
     });
     map.on('mouseout', () => {
       this.highlight.hovered.set(undefined);
@@ -349,10 +350,8 @@ export class EditMap {
     // Tapping does the same on touch screens, where there is no pointing.
     map.on('click', (event) => {
       const placeId = this.placeIdAt(map, event);
-      const editor = this.editorAt(placeId);
       const place = this.places().find(({ id }) => id === placeId);
-      if (!this.hasRoomForNote()) this.highlight.selected.set(editor);
-      else if (place) this.highlight.open(place, editor);
+      if (place) this.highlight.open(place, this.editorAt(placeId));
       else this.highlight.stepBack();
     });
     map.on('move', () => this.findDot(map));
@@ -377,11 +376,6 @@ export class EditMap {
     return this.freeWidth();
   }
 
-  /** The note is designed for the computer. On phones, a tap chooses the whole trail for now. */
-  private hasRoomForNote(): boolean {
-    return this.freeWidth() >= NOTE.needs;
-  }
-
   private findDot(map: MapLibreMap): void {
     const place = this.highlight.opened()?.place;
     if (!place && !this.dot()) return;
@@ -400,22 +394,29 @@ export class EditMap {
     const center = nearCenter(map, place);
     const { x, y } = map.project(center);
     const free = this.freeWidth();
+    const height = map.getContainer().clientHeight;
+    const layout = noteLayout();
     if (!trail) {
-      const missing = NOTE.right + CLEAR_PIXELS - x;
-      if (missing <= 0) return;
+      const left = layout === 'beside' ? Math.min(0, x - NOTE_RIGHT - CLEAR_PIXELS) : 0;
+      const down = layout === 'below' ? Math.max(0, y - height * STRIP + CLEAR_PIXELS) : 0;
+      if (!left && !down) return;
       this.beforeNote ??= map.getCenter();
-      map.panBy([-missing, 0], { duration: this.motion.on() ? FADE_MS : 0 });
+      map.panBy([left, down], { duration: this.motion.on() ? FADE_MS : 0 });
       return;
     }
 
     this.beforeNote = undefined;
     const { min, max } = HOP_ZOOM;
-    const zoom = Math.min(max, Math.max(min, zoomForHops(trail, HOP_PIXELS, WORLD_PIXELS)));
+    const zoom = Math.min(
+      max,
+      Math.max(min, zoomForHops(trail, Math.min(HOP_PIXELS, free / 3), WORLD_PIXELS)),
+    );
     // The dot comes to the middle of what the note leaves free.
-    const shift = NOTE.right / 2;
-    const isNear = x >= 0 && x <= free && y >= 0 && y <= map.getContainer().clientHeight;
+    const right = layout === 'beside' ? NOTE_RIGHT / 2 : 0;
+    const down = layout === 'below' ? height * (STRIP * IN_STRIP - 0.5) : 0;
+    const isNear = x >= 0 && x <= free && y >= 0 && y <= height;
     const duration = this.motion.on() ? (isNear ? HOP_MS : FLIGHT_MS) : 0;
-    map.flyTo({ center, zoom, offset: [shift, 0], duration });
+    map.flyTo({ center, zoom, offset: [right, down], duration });
   }
 
   private moveBack(map: MapLibreMap): void {

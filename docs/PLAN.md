@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: the card on phones
+**Status:** Phase 4 (Follow a trail) is built · next: check it by eye, then Phase 5 (Globe)
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -197,7 +197,10 @@ Branch: `phase-4-cards`
   - Opened by keyboard, the note gets the focus, so that screen readers read it out. Closing it returns to the trail in the list.
   - Single edits are only for the mouse and touch.
   - No shortcuts with letters. They get in the way of screen readers and voice control.
-- [ ] The card on phones. Until then, this phase is designed for the computer
+- [x] The card on phones
+  - Upright, it covers the list and the lower part of the map. A strip of the map stays free for the dot, so the card never covers all of it. With the phone on its side, it takes the place of the list.
+  - Three designs were compared at phone size. Below an unchanged map, the photo could only be seen after scrolling, and a small card on a full map had room for three lines of text.
+  - On small screens, the button that starts a trail is in the list, because the sentence already takes much of the map.
 
 **Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
 

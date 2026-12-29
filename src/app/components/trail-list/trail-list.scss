@@ -105,37 +105,42 @@ p {
   transition: opacity var(--fade);
 }
 
-// Only seen while the keyboard is on it. The mouse has the same button on the map, and the note
-// needs the same room.
+// Large enough for a finger.
 .follow {
-  display: none;
-  margin: 0.3rem 0 0.5rem 2.3rem;
-  padding: 0.25rem 0.8rem;
+  display: block;
+  min-height: 2.75rem;
+  margin: 0.4rem 0 0.7rem 2.3rem;
+  padding: 0.25rem 1.1rem;
   border: 1px solid var(--quiet);
   border-radius: 2rem;
   background: none;
   color: inherit;
-  font: italic 400 1.05rem var(--title-font);
+  font: italic 400 1.1rem var(--title-font);
   cursor: pointer;
 
   &:focus-visible {
     outline: 2px solid var(--text);
     outline-offset: 2px;
   }
-
-  &:not(:focus) {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
+// On a wide screen, the mouse has the same button on the map. This one is only seen while the
+// keyboard is on it.
 @media (orientation: landscape) and (width >= 70rem) {
   .follow {
-    display: block;
+    min-height: 0;
+    margin: 0.3rem 0 0.5rem 2.3rem;
+    padding: 0.25rem 0.8rem;
+    font-size: 1.05rem;
+
+    &:not(:focus) {
+      position: absolute;
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 }
 

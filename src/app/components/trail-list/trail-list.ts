@@ -1,6 +1,8 @@
 import {
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -43,6 +45,7 @@ export class TrailList {
       isBeingRead && previous ? inOrderOf(previous.value, trails) : trails,
   });
 
+  private readonly injector = inject(Injector);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
@@ -56,9 +59,11 @@ export class TrailList {
   }
 
   /** Flies to a trail on the map, or back to the world. */
-  protected toggle(editor: string): void {
+  protected toggle(editor: string, item: HTMLElement): void {
     const { selected } = this.highlight;
     selected.set(selected() === editor ? undefined : editor);
+    // The button that has just appeared may be below the edge of the list.
+    afterNextRender(() => item.scrollIntoView({ block: 'nearest' }), { injector: this.injector });
   }
 
   /** The button is removed with the focus on it, and not every browser reports that. */

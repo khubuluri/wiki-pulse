@@ -97,6 +97,13 @@ body {
   z-index: 3;
 }
 
+// Upright, the note covers the lower part of the map, but not its credits. See place-note.scss.
+@media not ((orientation: landscape) and (width >= 35rem)) {
+  app-edit-map:has(app-place-note) .maplibregl-ctrl-bottom-right {
+    bottom: 44%;
+  }
+}
+
 // A place that leaves the map fades out as a copy of its dot. MapLibre moves the element, so what
 // can be seen is inside it.
 .old-place {
