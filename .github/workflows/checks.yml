@@ -35,3 +35,14 @@ jobs:
       - name: Build
         if: ${{ !cancelled() }}
         run: npm run build
+      - name: Browser tests
+        if: ${{ !cancelled() }}
+        run: npm run e2e
+      # Shows each step of a failed browser test, with pictures.
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: failed-browser-tests
+          path: tmp/e2e
+          if-no-files-found: ignore
+          retention-days: 7

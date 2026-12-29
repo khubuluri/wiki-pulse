@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 5 (Quality) · next task: GitHub runs all checks on every push
+**Status:** Phase 5 (Quality) · next task: automatic accessibility checks
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -209,8 +209,10 @@ Branch: `phase-5-quality`
 
 - [x] Loading ahead leaves requests for opened notes. Whoever hopped between trails used up the 60 requests of a minute after about four notes, and the next ones had no text
   - The next places only load once somebody presses Next. Before, 6 of 10 notes had no text when hopping, and now all have one. In a trail, only the second place takes a moment.
-- [ ] GitHub Actions: lint, tests and build on every push
-- [ ] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
+- [x] GitHub Actions: lint, tests and build on every push
+  - Done: the first run passed in 47 seconds.
+- [x] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
+  - Done: six tests in Chrome, also for a short drop and for clicking dots. They run in 23 seconds with `npm run e2e`, and on GitHub with every push.
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
 - [ ] Performance budget for loading, smoothness and memory
 
