@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) is built · next: check it by eye, then Phase 5 (Globe)
+**Status:** Phase 5 (Quality) · next task: the screen reader pass
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -145,7 +145,7 @@ Branch: `phase-3-design`
   - [x] The list is beside the map when the page is wider than high, and below it when it is upright. Turning a phone keeps the place on the map
   - [x] Lines are high enough for a finger on touch screens
   - [x] Tab reaches the trails before the map, Escape closes a chosen trail, and the focus can always be seen
-  - Done: checked at seven screen sizes and in the browser's phone view. A real iPhone comes in Phase 7, because Safari was not tested yet.
+  - Done: checked at seven screen sizes and in the browser's phone view. A real iPhone comes in Phase 6, because Safari was not tested yet.
 
 **Phase 3 is done when** it works by keyboard and on a phone. **Check by eye:** it looks like its own product, not a demo.
 
@@ -188,7 +188,7 @@ Branch: `phase-4-cards`
 - [x] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
   - A chosen trail counts too, because the map would otherwise fly away from it. This never shortens the usual 15 minutes.
 - [x] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
-  - The opened place loads first, then the next 5 as one group, and 5 more when 2 are left. Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
+  - The opened place loads first. After the first press of Next, the next 5 load as one group, and 5 more when 2 are left. Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
   - A trail of 14 places takes 13 requests instead of 42, and after the first place the text is there at once.
 - [x] A trail that grows while somebody is reading it
   - The text and the map stay still. The new number glows for a moment, and so does Next if there was no next place before.
@@ -204,28 +204,33 @@ Branch: `phase-4-cards`
 
 **Done when** a stranger can read a whole trail on a phone. **Check by eye:** a short trail, a long one and one across the world. If it makes you dizzy, it is too fast. Some places are sad, such as the site of a plane crash, so the words stay plain.
 
-## Phase 5: Globe
-- [ ] Try MapLibre's own globe view before considering another library
-- [ ] Toggle that keeps the same trails and selection
+## Phase 5: Quality
+Branch: `phase-5-quality`
 
-**Done when** switching is smooth on a phone. First thing to drop if time is short.
-
-## Phase 6: Quality
-- [ ] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
+- [x] Loading ahead leaves requests for opened notes. Whoever hopped between trails used up the 60 requests of a minute after about four notes, and the next ones had no text
+  - The next places only load once somebody presses Next. Before, 6 of 10 notes had no text when hopping, and now all have one. In a trail, only the second place takes a moment.
+- [x] GitHub Actions: lint, tests and build on every push
+  - Done: the first run passed in 47 seconds.
+- [x] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
+  - Done: six tests in Chrome, also for a short drop and for clicking dots. They run in 23 seconds with `npm run e2e`, and on GitHub with every push.
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
+  - The automatic part is done: no problems on a wide screen, a phone and a phone on its side. Two more browser tests go through a trail with only the keyboard, and by touch on a phone.
 - [ ] Performance budget for loading, smoothness and memory
-- [ ] GitHub Actions: lint, tests and build on every push
-- [ ] Loading ahead leaves requests for opened notes. Whoever hops between trails uses up the 60 requests of a minute after about three notes, and the next ones have no text for up to 40 seconds
-  - Idea: load ahead only after the first press of Next or a few seconds on a note, and stop while fewer than 20 requests are left.
 
 **Done when** all checks pass on GitHub.
 
-## Phase 7: Release
+## Phase 6: Release
 - [ ] GitHub Pages
 - [ ] Check by eye on a real iPhone, held both ways: the layout, moving the map with the fingers, and Safari itself. The published page has the secure address that this needs
 - [ ] README with a GIF, the main decisions, known limits, and a link to `docs/IMPROVEMENTS.md`
 
 **Done when** a stranger can open the link and understand it in 10 seconds.
+
+## Phase 7: Globe
+- [ ] Try MapLibre's own globe view before considering another library
+- [ ] Toggle that keeps the same trails and selection
+
+**Done when** switching is smooth on a phone. First thing to drop if time is short.
 
 ## Later
 - AI that words the sentences. Only if the templates turn out dull in 2.3. It would get the facts we already found and could only choose words, never add facts. The open question is where it runs: a key in the browser is public, so it needs a small server or an AI built into the browser

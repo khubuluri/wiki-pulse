@@ -165,6 +165,7 @@ img {
   font-size: 0.95rem;
 
   a {
+    min-height: 1.5rem;
     color: var(--text);
   }
 }
@@ -180,6 +181,11 @@ a {
   color: var(--quiet);
   font-size: 0.82rem;
   line-height: 1.35;
+
+  // Easier to hit. In a line of text, this moves nothing. The link above it is close.
+  a {
+    padding-block: 0.12rem 0.6rem;
+  }
 
   a:not(:hover) {
     text-decoration: none;

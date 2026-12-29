@@ -93,17 +93,40 @@ describe('PlaceNote', () => {
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
   const text = (selector: string) => find(selector)?.textContent?.replace(/\s+/g, ' ').trim();
 
-  it('loads the next places ahead, but only after the opened one', async () => {
-    await open(first, 'A');
-    expect(loadAhead).not.toHaveBeenCalled();
-    await answer();
-    expect(loadAhead).toHaveBeenLastCalledWith([second, third]);
-  });
+  describe('loads the next places ahead', () => {
+    const goOn = async () => {
+      find('nav button:last-child')!.click();
+      await update();
+    };
 
-  it('has nothing to load ahead for a single edit', async () => {
-    await open(first);
-    await answer();
-    expect(loadAhead.mock.lastCall).toEqual([[]]);
+    it('once somebody follows the trail, but only after the opened place', async () => {
+      await open(first, 'A');
+      await answer();
+      expect(loadAhead).not.toHaveBeenCalled();
+      await goOn();
+      expect(loadAhead).not.toHaveBeenCalled();
+      await answer();
+      expect(loadAhead).toHaveBeenLastCalledWith([third]);
+
+      // Not only at the first step.
+      loadAhead.mockClear();
+      await goOn();
+      await answer();
+      expect(loadAhead).toHaveBeenLastCalledWith([]);
+    });
+
+    it('but not while somebody looks at one place of each trail', async () => {
+      trails.set([trail, { editor: 'B', stops: trail.stops }]);
+      await open(first, 'A');
+      await answer();
+      await goOn();
+      await answer();
+      loadAhead.mockClear();
+      highlight.open(first, 'B');
+      await update();
+      await answer();
+      expect(loadAhead).not.toHaveBeenCalled();
+    });
   });
 
   describe('what it says', () => {
