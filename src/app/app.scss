@@ -244,6 +244,21 @@ main {
   .map {
     position: absolute;
     inset: 0;
+
+    // Darker behind the list, with a soft edge. Not part of the list, because the edge would get
+    // between the mouse and the dots.
+    &::after {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: var(--list-width);
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--back) 88%, transparent) 5rem
+      );
+      content: '';
+      pointer-events: none;
+    }
   }
 
   .about {
@@ -253,7 +268,6 @@ main {
     font-size: clamp(1.2rem, 1.75vw, 1.6rem);
   }
 
-  // The map only gets darker towards the edge.
   .panel {
     position: absolute;
     z-index: 2;
@@ -261,15 +275,10 @@ main {
     right: 0;
     bottom: 0;
     box-sizing: border-box;
-    width: var(--list-width);
-    padding: 1rem 1rem 0 4rem;
+    width: var(--covered);
+    padding: 1rem 1rem 0;
     // Keeps a long list off the switch and the map credits.
     border-bottom: 4.75rem solid transparent;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--back) 88%, transparent) 5rem
-    );
   }
 }
 
@@ -284,6 +293,6 @@ main {
   }
 
   .panel {
-    padding: 0.25rem 0.5rem 0 3rem;
+    padding: 0.25rem 0.5rem 0 0;
   }
 }

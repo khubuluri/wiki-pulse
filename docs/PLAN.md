@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: dots that are easy to choose
+**Status:** Phase 4 (Follow a trail) · next task: a trail that grows while somebody is reading it
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -183,7 +183,8 @@ Branch: `phase-4-cards`
 - [x] Sentences with better places, such as "Schools in Massachusetts, United States" or "Places, mostly in Central Europe", instead of "across 5 countries"
   - On 124 trails from eight different times, 50 name a part of a country, and 15 a region or a continent. Before, 27 named no country at all.
   - It costs no extra requests, and the first sentence comes sooner: after about 2.7 seconds instead of 4.2.
-- [ ] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
+- [x] Dots that are easy to choose: the nearest one is taken, with more reach on touch screens, and pointing at one shows its name
+  - The name is in the language of the edited article. English names would need more requests, and the original ones have their own charm.
 - [x] An open card keeps its dot or trail on the map, and for one more minute after closing. Only the last one opened gets that minute
   - A chosen trail counts too, because the map would otherwise fly away from it. This never shortens the usual 15 minutes.
 - [x] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps

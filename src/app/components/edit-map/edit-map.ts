@@ -3,6 +3,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -47,8 +48,10 @@ const SINGLE_EDIT_COLOR = '#f1e6c8';
 /** The radius in pixels and the opacity of a dot, also while another trail is lit. */
 const TRAIL_DOT = { radius: 4, normal: 1, behind: 0.35 };
 const SINGLE_DOT = { radius: 2, normal: 0.45, behind: 0.25 };
-/** How close to a dot, in pixels, counts as pointing at it. */
-const REACH = 6;
+/** How close to a dot, in pixels, counts as pointing at it. A finger is less exact than a mouse. */
+const REACH = { mouse: 12, touch: 24 };
+/** How far the name of a place stays from the edges of the map, for about half of a long name. */
+const NAME_MARGIN = 146;
 /** The part of the world that has to fit on a wide screen, from Alaska's coast to Japan and beyond. */
 const WORLD = { west: -132, east: 156, latitude: 27 };
 /** The width of the whole world at zoom 0. It doubles with each step. */
@@ -129,6 +132,20 @@ export class EditMap {
 
   /** Where the place of the open note is on the screen. */
   protected readonly dot = signal<Point | undefined>(undefined);
+
+  /** The dot that a click would choose, and where it is on the screen. */
+  private readonly pointedAt = signal<{ placeId: string; x: number; y: number } | undefined>(
+    undefined,
+  );
+  protected readonly pointed = computed(() => {
+    const at = this.pointedAt();
+    const place = this.places().find(({ id }) => id === at?.placeId);
+    // The note already has the name of its place.
+    if (!at || !place || place.id === this.highlight.opened()?.place.id) return undefined;
+    const right = Math.max(NAME_MARGIN, this.freeWidth() - NAME_MARGIN);
+    const nameX = Math.min(right, Math.max(NAME_MARGIN, at.x));
+    return { place, x: at.x, y: at.y, shift: nameX - at.x, isBelow: at.y < 60 };
+  });
 
   /** Where the map was before it made room for a note, unless the visitor has moved it since. */
   private beforeNote: LngLat | undefined;
@@ -303,10 +320,14 @@ export class EditMap {
       const placeId = this.placeIdAt(map, event);
       const editor = this.editorAt(placeId);
       this.highlight.hovered.set(editor);
+      this.showName(map, map.isMoving() ? undefined : placeId);
       const isDot = editor ?? (this.hasRoomForNote() && placeId);
       map.getCanvas().style.cursor = isDot ? 'pointer' : '';
     });
-    map.on('mouseout', () => this.highlight.hovered.set(undefined));
+    map.on('mouseout', () => {
+      this.highlight.hovered.set(undefined);
+      this.pointedAt.set(undefined);
+    });
     // Tapping does the same on touch screens, where there is no pointing.
     map.on('click', (event) => {
       const placeId = this.placeIdAt(map, event);
@@ -318,9 +339,19 @@ export class EditMap {
     });
     map.on('move', () => this.findDot(map));
     map.on('movestart', ({ originalEvent }) => {
+      this.pointedAt.set(undefined);
       // Only the visitor's own moves come from an event.
       if (originalEvent) this.beforeNote = undefined;
     });
+  }
+
+  /** Only for a mouse: a finger would cover the name, and a tap chooses the place anyway. */
+  private showName(map: MapLibreMap, placeId: string | undefined): void {
+    const place = this.places().find(({ id }) => id === placeId);
+    if (!place || isTouch()) return this.pointedAt.set(undefined);
+    if (placeId === this.pointedAt()?.placeId) return;
+    const { x, y } = map.project(nearCenter(map, place));
+    this.pointedAt.set({ placeId: place.id, x, y });
   }
 
   protected freeWidthNow(): number {
@@ -420,16 +451,26 @@ export class EditMap {
     return this.lastAutomatic;
   }
 
+  /** The nearest dot within reach. */
   private placeIdAt(map: MapLibreMap, { point: { x, y } }: MapMouseEvent): string | undefined {
     if (!this.map()) return undefined;
-    const [dot] = map.queryRenderedFeatures(
+    const reach = isTouch() ? REACH.touch : REACH.mouse;
+    const dots = map.queryRenderedFeatures(
       [
-        [x - REACH, y - REACH],
-        [x + REACH, y + REACH],
+        [x - reach, y - reach],
+        [x + reach, y + reach],
       ],
       { layers: [DOTS] },
     );
-    return dot?.properties['placeId'] as string | undefined;
+    const ids = new Set(dots.map(({ properties }) => properties['placeId'] as string));
+    const [nearest] = this.places()
+      .filter(({ id }) => ids.has(id))
+      .map((place) => {
+        const dot = map.project(nearCenter(map, place));
+        return { id: place.id, distance: Math.hypot(dot.x - x, dot.y - y) };
+      })
+      .sort((a, b) => a.distance - b.distance);
+    return nearest?.id;
   }
 
   private editorAt(placeId: string | undefined): string | undefined {
@@ -438,6 +479,10 @@ export class EditMap {
       .filter(({ stops }) => stops.some(({ place }) => place.id === placeId))
       .at(-1)?.editor;
   }
+}
+
+function isTouch(): boolean {
+  return matchMedia('(pointer: coarse)').matches;
 }
 
 /** The world repeats itself to the side. This is the copy of the place that is closest to the middle. */

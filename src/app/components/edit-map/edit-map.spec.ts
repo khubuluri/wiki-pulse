@@ -95,6 +95,7 @@ describe('EditMap', () => {
   let isNew: (placeId: string) => boolean;
   /** How much of the map lies under the list, in pixels. */
   let covered: number;
+  let isTouch: boolean;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -104,6 +105,8 @@ describe('EditMap', () => {
     playback = fakePlayback();
     isNew = () => true;
     covered = 370;
+    isTouch = false;
+    vi.stubGlobal('matchMedia', () => ({ matches: isTouch }));
     // The test environment has no layout, so the notice gets its width from here.
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(
       () => mapLibre.container.clientWidth - covered,
@@ -152,6 +155,10 @@ describe('EditMap', () => {
   };
   /** Moves the pointer over the dot of this place, or over an empty part of the map. */
   const pointAt = (place?: Place) => {
+    const places = fixture.componentInstance.places();
+    if (place && !places.includes(place)) {
+      fixture.componentRef.setInput('places', [...places, place]);
+    }
     const dots = place ? [{ properties: { placeId: place.id } }] : [];
     mapLibre.map.queryRenderedFeatures.mockReturnValue(dots);
     return fire('mousemove');
@@ -540,6 +547,100 @@ describe('EditMap', () => {
       covered = 0;
       await fire('resize');
       expect(mapLibre.map.fitBounds).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('choosing a dot', () => {
+    // On the screen, these are at 448,417 and 441,420.
+    const gori: Place = { ...tbilisi, id: 'Q25475', title: 'Gori', longitude: 44.1, latitude: 42 };
+    const name = () => page().querySelector<HTMLElement>('.pointed span');
+    const page = () => fixture.nativeElement as HTMLElement;
+    /** Moves the mouse there, where the map finds these places. */
+    const moveTo = (x: number, y: number, ...found: Place[]) => {
+      const dots = found.map(({ id }) => ({ properties: { placeId: id } }));
+      mapLibre.map.queryRenderedFeatures.mockReturnValue(dots);
+      return fire('mousemove', { point: { x, y } });
+    };
+    const show = async (...places: Place[]) => {
+      fixture.componentRef.setInput('places', places);
+      await finishLoading();
+    };
+
+    it('takes the nearest one, and shows its name', async () => {
+      // Leaves enough room for the note.
+      covered = 200;
+      await show(tbilisi, gori);
+      await moveTo(446, 418, gori, tbilisi);
+      expect(name()?.textContent?.trim()).toBe('Tbilisi');
+      expect(name()?.lang).toBe('en');
+      await moveTo(442, 418, tbilisi, gori);
+      expect(name()?.textContent?.trim()).toBe('Gori');
+
+      await fire('click', { point: { x: 442, y: 418 } });
+      expect(TestBed.inject(HighlightService).opened()?.place).toBe(gori);
+      // The note has the name now.
+      expect(name()).toBeNull();
+    });
+
+    it('looks further around a finger, which needs no name', async () => {
+      await show(tbilisi);
+      await moveTo(440, 420, tbilisi);
+      const area = () => (mapLibre.map.queryRenderedFeatures.mock.lastCall as unknown[])[0];
+      expect(area()).toEqual([
+        [428, 408],
+        [452, 432],
+      ]);
+      await moveTo(0, 0);
+      isTouch = true;
+      await moveTo(440, 420, tbilisi);
+      expect(area()).toEqual([
+        [416, 396],
+        [464, 444],
+      ]);
+      expect(name()).toBeNull();
+    });
+
+    it('hides the name off the dot, off the map, and while the map moves', async () => {
+      await show(tbilisi);
+      const point = () => moveTo(446, 418, tbilisi);
+      await point();
+      await moveTo(100, 100);
+      expect(name()).toBeNull();
+      await point();
+      await fire('mouseout');
+      expect(name()).toBeNull();
+      await point();
+      await fire('movestart', {});
+      expect(name()).toBeNull();
+      mapLibre.map.isMoving.mockReturnValue(true);
+      await point();
+      expect(name()).toBeNull();
+      mapLibre.map.isMoving.mockReturnValue(false);
+    });
+
+    it('hides the name when its dot leaves the map', async () => {
+      await show(tbilisi);
+      await moveTo(446, 418, tbilisi);
+      fixture.componentRef.setInput('places', [gori]);
+      await fixture.whenStable();
+      expect(name()).toBeNull();
+    });
+
+    it('keeps the name on the map', async () => {
+      // The free part is 630 pixels wide.
+      const at = (longitude: number, latitude: number) => ({ ...tbilisi, longitude, latitude });
+      const shiftOf = async (place: Place) => {
+        await show(place);
+        await moveTo(0, 0);
+        await moveTo(1, 1, place);
+        return name()?.style.getPropertyValue('--shift');
+      };
+      expect(await shiftOf(at(30, 40))).toBe('0px');
+      expect(await shiftOf(at(60, 40))).toBe('-116px');
+      expect(await shiftOf(at(10, 40))).toBe('46px');
+      expect(page().querySelector('.pointed.below')).toBeNull();
+      await shiftOf(at(30, 5));
+      expect(page().querySelector('.pointed.below')).not.toBeNull();
     });
   });
 

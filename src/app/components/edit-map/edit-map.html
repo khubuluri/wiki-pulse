@@ -10,6 +10,20 @@
     }
   }
 </div>
+@if (pointed(); as pointed) {
+  <!-- Only for the mouse. With the keyboard, the list and the note have the names. -->
+  <div
+    class="pointed"
+    aria-hidden="true"
+    [class.below]="pointed.isBelow"
+    [style.left.px]="pointed.x"
+    [style.top.px]="pointed.y"
+  >
+    <span [lang]="pointed.place.language" [style.--shift.px]="pointed.shift">{{
+      pointed.place.title
+    }}</span>
+  </div>
+}
 @if (highlight.opened(); as opened) {
   <app-place-note [opened]="opened" [dot]="dot()" [freeWidth]="freeWidthNow()" />
 }
