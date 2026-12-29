@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 5 (Quality) · next task: automatic accessibility checks
+**Status:** Phase 5 (Quality) · next task: the screen reader pass
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -214,6 +214,7 @@ Branch: `phase-5-quality`
 - [x] Playwright tests with a fake feed and API: open, trail grows, click a sentence, feed drops
   - Done: six tests in Chrome, also for a short drop and for clicking dots. They run in 23 seconds with `npm run e2e`, and on GitHub with every push.
 - [ ] Automatic accessibility checks, plus one manual screen reader pass
+  - The automatic part is done: no problems on a wide screen, a phone and a phone on its side. Two more browser tests go through a trail with only the keyboard, and by touch on a phone.
 - [ ] Performance budget for loading, smoothness and memory
 
 **Done when** all checks pass on GitHub.
