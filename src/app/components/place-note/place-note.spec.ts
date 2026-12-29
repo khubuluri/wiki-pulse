@@ -203,11 +203,12 @@ describe('PlaceNote', () => {
       return event;
     };
     const title = () => highlight.opened()?.place.title;
+    const areOff = () => buttons().map((button) => button.getAttribute('aria-disabled') === 'true');
 
     it('goes to the next and the previous place, but not past the ends', async () => {
       await open(first, 'A');
       expect(text('.position')).toBe('1 of 3');
-      expect(buttons().map(({ disabled }) => disabled)).toEqual([true, false]);
+      expect(areOff()).toEqual([true, false]);
 
       buttons()[1].click();
       await update();
@@ -219,7 +220,11 @@ describe('PlaceNote', () => {
 
       buttons()[1].click();
       await update();
-      expect(buttons().map(({ disabled }) => disabled)).toEqual([false, true]);
+      expect(areOff()).toEqual([false, true]);
+      // A button that is really disabled would lose the focus.
+      expect(buttons()[1].disabled).toBe(false);
+      buttons()[1].click();
+      expect(title()).toBe('Batumi');
       buttons()[0].click();
       expect(title()).toBe('Gori');
     });
@@ -261,12 +266,12 @@ describe('PlaceNote', () => {
 
     it('counts the new places of a trail that grows', async () => {
       await open(third, 'A');
-      expect(buttons()[1].disabled).toBe(true);
+      expect(areOff()).toEqual([false, true]);
       const stops = [...trail.stops, { place: place('Poti'), time: start }];
       trails.set([{ ...trail, stops }]);
       await settle();
       expect(text('.position')).toBe('3 of 4');
-      expect(buttons()[1].disabled).toBe(false);
+      expect(areOff()).toEqual([false, false]);
     });
 
     describe('lights up what is new when it grows', () => {
@@ -310,6 +315,82 @@ describe('PlaceNote', () => {
       expect(find('nav')).toBeNull();
       expect(press('ArrowRight').defaultPrevented).toBe(false);
       expect(title()).toBe('Tiflis');
+    });
+  });
+
+  describe('with the keyboard', () => {
+    const show = async (by: 'mouse' | 'keyboard') => {
+      highlight.selected.set('A');
+      highlight.follow(by);
+      fixture = TestBed.createComponent(PlaceNote);
+      document.body.append(fixture.nativeElement);
+      fixture.componentRef.setInput('freeWidth', 1000);
+      vi.spyOn(find('article')!, 'matches').mockReturnValue(true);
+      await update();
+    };
+    const article = () => find('article')!;
+    afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+    it('gets the focus when it opens, and has the name of its place', async () => {
+      await show('keyboard');
+      expect(document.activeElement).toBe(article());
+      const name = article().getAttribute('aria-labelledby');
+      expect(text(`#${name}`)).toBe('Tiflis');
+      await answer();
+      expect(text(`#${name}`)).toBe('Tbilisi');
+    });
+
+    it('does not take the focus from the mouse', async () => {
+      await show('mouse');
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('remembers that the focus was in it, unless it went somewhere else', async () => {
+      await show('keyboard');
+      article().blur();
+      expect(highlight.isKeyboardInNote()).toBe(true);
+
+      article().focus();
+      const elsewhere = document.createElement('button');
+      document.body.append(elsewhere);
+      elsewhere.focus();
+      expect(highlight.isKeyboardInNote()).toBe(false);
+      elsewhere.remove();
+
+      // A click also moves the focus.
+      const close = find('.close')!;
+      const isKeyboard = vi.spyOn(close, 'matches').mockReturnValue(true);
+      close.focus();
+      expect(highlight.isKeyboardInNote()).toBe(true);
+      close.blur();
+      isKeyboard.mockReturnValue(false);
+      close.focus();
+      expect(highlight.isKeyboardInNote()).toBe(false);
+    });
+
+    it('keeps the focus when the button to try again disappears', async () => {
+      await show('keyboard');
+      details.error(new Error('Failed to fetch'));
+      await settle();
+      const again = find('.links button')!;
+      again.focus();
+      again.click();
+      await settle();
+      await answer();
+      expect(find('.links button')).toBeNull();
+      expect(document.activeElement).toBe(article());
+    });
+
+    it('has each new place read out once all of it is there, but not its age', async () => {
+      await show('keyboard');
+      const words = () => find('[aria-live=polite]')!;
+      const before = words();
+      expect(words().getAttribute('aria-busy')).toBe('true');
+      await answer();
+      expect(words()).toBe(before);
+      expect(words().getAttribute('aria-busy')).toBe('false');
+      expect(words().textContent).toContain('Tbilisi is a city.');
+      expect(words().textContent).not.toContain('minutes ago');
     });
   });
 

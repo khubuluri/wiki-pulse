@@ -1,4 +1,14 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 import { DescribedTrail } from '../../models/described-trail';
 import { HighlightService } from '../../services/highlight-service';
 
@@ -33,10 +43,29 @@ export class TrailList {
       isBeingRead && previous ? inOrderOf(previous.value, trails) : trails,
   });
 
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // The keyboard comes back from a note that has closed to where it was before.
+    afterRenderEffect(() => {
+      const { opened, isKeyboardInNote } = this.highlight;
+      if (opened() || !untracked(isKeyboardInNote)) return;
+      isKeyboardInNote.set(false);
+      this.element.nativeElement.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    });
+  }
+
   /** Flies to a trail on the map, or back to the world. */
   protected toggle(editor: string): void {
     const { selected } = this.highlight;
     selected.set(selected() === editor ? undefined : editor);
+  }
+
+  /** The button is removed with the focus on it, and not every browser reports that. */
+  protected follow(): void {
+    this.hasFocus.set(false);
+    this.highlight.hovered.set(undefined);
+    this.highlight.follow('keyboard');
   }
 
   /** A click or tap also moves the focus, but would leave the trail lit afterwards. */

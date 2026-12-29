@@ -163,7 +163,12 @@ describe('App', () => {
 
       highlight.selected.set('A');
       await update();
-      page.querySelector<HTMLElement>('.follow')!.click();
+      const follow = page.querySelector<HTMLElement>('.about .follow')!;
+      // The keyboard and screen readers have their own in the list.
+      expect(follow.getAttribute('tabindex')).toBe('-1');
+      expect(follow.getAttribute('aria-hidden')).toBe('true');
+      follow.click();
+      expect(highlight.isKeyboardInNote()).toBe(false);
       await update();
       expect(highlight.opened()).toMatchObject({ place, editor: 'A' });
       expect(page.querySelector('.caption')).toBeNull();

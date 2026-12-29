@@ -85,6 +85,21 @@ describe('HighlightService', () => {
       expect(service.opened()?.time).toEqual(time);
     });
 
+    it('starts with the first place of the chosen trail, for the mouse or the keyboard', () => {
+      service.follow('keyboard');
+      expect(service.opened()).toBeUndefined();
+      expect(service.isKeyboardInNote()).toBe(false);
+
+      const stops = [tbilisi, { ...tbilisi, id: 'Q25475' }].map((place) => ({ place, time: now }));
+      trails.set([{ editor: 'clicked', stops }]);
+      service.selected.set('clicked');
+      service.follow('keyboard');
+      expect(service.opened()).toMatchObject({ place: tbilisi, editor: 'clicked' });
+      expect(service.isKeyboardInNote()).toBe(true);
+      service.follow('mouse');
+      expect(service.isKeyboardInNote()).toBe(false);
+    });
+
     describe('keeps what it is about on the map', () => {
       beforeEach(() => vi.useFakeTimers());
       afterEach(() => vi.useRealTimers());

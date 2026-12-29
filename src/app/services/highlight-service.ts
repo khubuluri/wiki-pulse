@@ -33,6 +33,8 @@ export class HighlightService {
     source: this.selected,
     computation: () => undefined,
   });
+  /** Whether the keyboard is in the note, or belongs there as soon as it opens. */
+  readonly isKeyboardInNote = signal(false);
   /** The trail that lights up by itself. */
   readonly automatic = signal<string | undefined>(undefined);
 
@@ -72,6 +74,14 @@ export class HighlightService {
     // The edits of an old trail may already be forgotten.
     const time = last?.time ?? stop?.time ?? this.trailService.now();
     this.opened.set({ place, time, language: (last?.place ?? place).language, editor });
+  }
+
+  /** Opens the first place of the chosen trail. */
+  follow(by: 'mouse' | 'keyboard'): void {
+    const trail = this.find(this.selected());
+    if (!trail) return;
+    this.isKeyboardInNote.set(by === 'keyboard');
+    this.open(trail.stops[0].place, trail.editor);
   }
 
   /** Closes the note first, and then the trail. */

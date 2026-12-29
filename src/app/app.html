@@ -53,7 +53,16 @@
       <div class="about" animate.enter="fade-in">
         <p class="caption">{{ trail.text.sentence }}</p>
         @if (trail.editor === highlight.selected()) {
-          <button type="button" class="follow" (click)="follow()">Follow this trail</button>
+          <!-- The keyboard and screen readers have the same button in the list. -->
+          <button
+            type="button"
+            class="follow"
+            tabindex="-1"
+            aria-hidden="true"
+            (click)="highlight.follow('mouse')"
+          >
+            Follow this trail →
+          </button>
         }
       </div>
     }

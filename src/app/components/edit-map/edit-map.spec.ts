@@ -1109,6 +1109,61 @@ describe('EditMap', () => {
       });
     });
 
+    describe('with →', () => {
+      const press = async (key: string, options: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent('keydown', { key, cancelable: true, ...options });
+        document.dispatchEvent(event);
+        await fixture.whenStable();
+        return event.defaultPrevented;
+      };
+
+      it('opens at the first place of the chosen trail, and goes on from there', async () => {
+        expect(await press('ArrowRight')).toBe(false);
+        expect(highlight.opened()).toBeUndefined();
+
+        highlight.selected.set('A');
+        for (const key of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+          expect(await press('ArrowRight', { [key]: true })).toBe(false);
+        }
+        expect(await press('ArrowLeft')).toBe(false);
+        // Held for longer, it does not move the map instead.
+        expect(await press('ArrowRight', { repeat: true })).toBe(true);
+        expect(highlight.opened()).toBeUndefined();
+
+        expect(await press('ArrowRight')).toBe(true);
+        expect(highlight.opened()).toMatchObject({ place: near, editor: 'A' });
+        expect(highlight.isKeyboardInNote()).toBe(true);
+        await press('ArrowRight');
+        expect(highlight.opened()?.place).toBe(far);
+      });
+
+      it('does not open where there is no room for it', async () => {
+        mapLibre.container.clientWidth = 1000;
+        highlight.selected.set('A');
+        expect(await press('ArrowRight')).toBe(false);
+        expect(highlight.opened()).toBeUndefined();
+      });
+
+      it('moves the map for those who went there with the keyboard', async () => {
+        const page = fixture.nativeElement as HTMLElement;
+        document.body.append(page);
+        const canvas = document.createElement('canvas');
+        canvas.tabIndex = 0;
+        page.querySelector('.map')!.append(canvas);
+        const isKeyboard = vi.spyOn(canvas, 'matches').mockReturnValue(true);
+        highlight.selected.set('A');
+        canvas.focus();
+        expect(await press('ArrowRight')).toBe(false);
+
+        // After a click on the map, the arrow starts the trail.
+        canvas.blur();
+        isKeyboard.mockReturnValue(false);
+        canvas.focus();
+        expect(await press('ArrowRight')).toBe(true);
+        page.remove();
+      });
+    });
+
     it('stays joined to its dot while the map moves', async () => {
       const dot = () => fixture.componentInstance['dot']();
       await click(near);

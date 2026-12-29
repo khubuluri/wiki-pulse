@@ -1,10 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DescribedTrail } from '../../models/described-trail';
+import { Place } from '../../models/place';
+import { Trail } from '../../models/trail';
 import { HighlightService } from '../../services/highlight-service';
 import { TrailService } from '../../services/trail-service';
 import { TrailList } from './trail-list';
 
+const place: Place = { id: 'Q994', language: 'en', title: 'Tbilisi', longitude: 45, latitude: 42 };
 const trail = (editor: string, subject = editor): DescribedTrail => ({
   editor,
   color: '#ff0000',
@@ -17,11 +20,21 @@ describe('TrailList', () => {
   let fixture: ComponentFixture<TrailList>;
   let list: HTMLElement;
   let highlight: HighlightService;
-  const lit = signal<readonly { editor: string }[]>([]);
+  const lit = signal<readonly Trail[]>([]);
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: TrailService, useValue: { trails: lit, kept: signal(undefined) } }],
+      providers: [
+        {
+          provide: TrailService,
+          useValue: {
+            trails: lit,
+            kept: signal(undefined),
+            now: signal(new Date(0)),
+            lastEdit: () => undefined,
+          },
+        },
+      ],
     });
     highlight = TestBed.inject(HighlightService);
     fixture = TestBed.createComponent(TrailList);
@@ -30,7 +43,7 @@ describe('TrailList', () => {
   });
 
   const show = (...trails: DescribedTrail[]) => {
-    lit.set(trails);
+    lit.set(trails.map(({ editor }) => ({ editor, stops: [{ place, time: new Date(0) }] })));
     fixture.componentRef.setInput('trails', trails);
     fixture.detectChanges();
   };
@@ -77,7 +90,7 @@ describe('TrailList', () => {
   });
 
   describe('and the map', () => {
-    const buttons = () => [...list.querySelectorAll('button')];
+    const buttons = () => [...list.querySelectorAll<HTMLElement>('.line')];
     const send = (index: number, type: string) => {
       buttons()[index].dispatchEvent(new Event(type));
       fixture.detectChanges();
@@ -95,7 +108,10 @@ describe('TrailList', () => {
       document.body.append(list);
       show(trail('a'), trail('b'));
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+      list.remove();
+      vi.restoreAllMocks();
+    });
 
     it('lights up the trail of the line being pointed at', () => {
       send(1, 'pointerenter');
@@ -133,6 +149,63 @@ describe('TrailList', () => {
       fixture.detectChanges();
       expect(highlight.hovered()).toBeUndefined();
       expect(subjects()).toEqual(['new', 'b', 'a']);
+    });
+
+    describe('with the keyboard', () => {
+      const follow = () => list.querySelector<HTMLElement>('.follow');
+      const choose = (editor: string) => {
+        highlight.selected.set(editor);
+        fixture.detectChanges();
+        // The window of the tests is as narrow as a phone, where there is no note.
+        follow()!.style.display = 'block';
+      };
+
+      it('starts the chosen trail with the button right after it', () => {
+        expect(follow()).toBeNull();
+        choose('a');
+        expect(buttons()[0].nextElementSibling).toBe(follow());
+        expect(list.querySelectorAll('.follow')).toHaveLength(1);
+
+        vi.spyOn(follow()!, 'matches').mockReturnValue(true);
+        follow()!.focus();
+        expect(highlight.hovered()).toBe('a');
+        // Not every browser reports that a button with the focus is gone.
+        follow()!.addEventListener('blur', (event) => event.stopImmediatePropagation(), true);
+        follow()!.click();
+        expect(highlight.hovered()).toBeUndefined();
+        fixture.detectChanges();
+        expect(highlight.opened()).toMatchObject({ place, editor: 'a' });
+        expect(highlight.isKeyboardInNote()).toBe(true);
+        expect(follow()).toBeNull();
+        // Nothing holds the lines in place any more.
+        show(trail('b'), trail('a'));
+        expect(subjects()).toEqual(['b', 'a']);
+      });
+
+      it('goes back to the trail before Escape removes that button', () => {
+        choose('b');
+        follow()!.focus();
+        follow()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(document.activeElement).toBe(buttons()[1]);
+      });
+
+      it('comes back to the trail when its note closes, but only from the note', () => {
+        choose('b');
+        highlight.follow('keyboard');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(document.body);
+        highlight.stepBack();
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(buttons()[1]);
+        expect(highlight.isKeyboardInNote()).toBe(false);
+
+        buttons()[1].blur();
+        highlight.follow('mouse');
+        fixture.detectChanges();
+        highlight.stepBack();
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(document.body);
+      });
     });
 
     it('does not keep a trail lit because a click or tap moved the focus', () => {

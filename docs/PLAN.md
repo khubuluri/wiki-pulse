@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: everything works with the keyboard alone
+**Status:** Phase 4 (Follow a trail) · next task: the card on phones
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -192,10 +192,10 @@ Branch: `phase-4-cards`
   - A trail of 14 places takes 13 requests instead of 42, and after the first place the text is there at once.
 - [x] A trail that grows while somebody is reading it
   - The text and the map stay still. The new number glows for a moment, and so does Next if there was no next place before.
-- [ ] Everything works with the keyboard alone, and the focus never gets lost
-  - → also starts a chosen trail, so that one key does the whole trip. While the map itself is selected, → still moves the map. Today, the button that starts a trail comes after the whole list and the map.
-  - Opened by keyboard, the note gets the focus, so that screen readers read it out. Closing it returns to the trail in the list. Today, the focus is lost when the note opens.
-  - Single edits can be reached too. Trails already are, through the list, but single edits are only on the map.
+- [x] Trails can be read with the keyboard alone, and the focus never gets lost
+  - → also starts a chosen trail, so that one key does the whole trip. While the map itself is selected, → still moves the map. The button that starts a trail is also the next stop after the chosen trail in the list, because screen readers often keep the arrow keys for themselves.
+  - Opened by keyboard, the note gets the focus, so that screen readers read it out. Closing it returns to the trail in the list.
+  - Single edits are only for the mouse and touch.
   - No shortcuts with letters. They get in the way of screen readers and voice control.
 - [ ] The card on phones. Until then, this phase is designed for the computer
 

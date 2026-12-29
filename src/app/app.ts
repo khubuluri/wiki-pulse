@@ -61,10 +61,4 @@ export class App {
     const editor = this.highlight.trail()?.editor;
     return this.described.trails().filter((trail) => trail.editor === editor);
   });
-
-  /** Opens the first place of the chosen trail. */
-  protected follow(): void {
-    const trail = this.highlight.find(this.highlight.selected());
-    if (trail) this.highlight.open(trail.stops[0].place, trail.editor);
-  }
 }

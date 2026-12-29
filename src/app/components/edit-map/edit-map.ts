@@ -32,6 +32,7 @@ import { HighlightService } from '../../services/highlight-service';
 import { MotionService } from '../../services/motion-service';
 import { PlaybackService } from '../../services/playback-service';
 import { TrailService } from '../../services/trail-service';
+import { isSidewaysKey } from '../place-note/arrow-keys';
 import { PlaceNote } from '../place-note/place-note';
 import { toBounds, toDots, toLight, zoomForHops } from './map-features';
 import { applyStyle } from './map-style';
@@ -155,6 +156,10 @@ export class EditMap {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    // Before the map gets the key, which would move sideways.
+    fromEvent<KeyboardEvent>(document, 'keydown', { capture: true })
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe((event) => this.onKey(event));
 
     afterNextRender(() => {
       const map = this.createMap();
@@ -224,6 +229,19 @@ export class EditMap {
 
   protected onFocus({ target }: FocusEvent): void {
     this.byKeyboard.set((target as HTMLElement).matches(':focus-visible'));
+  }
+
+  /** → starts the chosen trail. Once a note is open, the note goes on from there. */
+  private onKey(event: KeyboardEvent): void {
+    const { selected, opened } = this.highlight;
+    if (event.key !== 'ArrowRight' || !isSidewaysKey(event)) return;
+    if (!selected() || opened() || !this.hasRoomForNote()) return;
+    // Somebody who went to the map with the keyboard wants to move it.
+    if (this.byKeyboard() && this.container().nativeElement.contains(document.activeElement))
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) this.highlight.follow('keyboard');
   }
 
   /** Lets new places light up once, and those that leave fade out. */

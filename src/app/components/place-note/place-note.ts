@@ -1,12 +1,15 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   linkedSignal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { LANGUAGES } from '../../models/language';
@@ -14,6 +17,7 @@ import { Picture } from '../../models/place-details';
 import { HighlightService, OpenedPlace } from '../../services/highlight-service';
 import { PlaceDetailsService } from '../../services/place-details-service';
 import { TrailService } from '../../services/trail-service';
+import { isSidewaysKey } from './arrow-keys';
 import { toCoordinates, toTimeAgo } from './note-words';
 
 /** Where the line to the dot starts, beside the note. */
@@ -36,6 +40,7 @@ export class PlaceNote {
   readonly freeWidth = input.required<number>();
 
   protected readonly highlight = inject(HighlightService);
+  private readonly article = viewChild.required<ElementRef<HTMLElement>>('article');
   private readonly now = inject(TrailService).now;
   private readonly detailsService = inject(PlaceDetailsService);
 
@@ -89,6 +94,9 @@ export class PlaceNote {
       if (!this.details.isLoading())
         this.detailsService.loadAhead(this.stops().slice(this.index() + 1));
     });
+    afterNextRender(() => {
+      if (this.highlight.isKeyboardInNote()) this.focus();
+    });
     // Before the map gets the key, which would move sideways.
     const onKey = (event: KeyboardEvent) => this.onKey(event);
     document.addEventListener('keydown', onKey, { capture: true });
@@ -104,14 +112,30 @@ export class PlaceNote {
 
   /** Up, down, plus and minus still move the map. */
   private onKey(event: KeyboardEvent): void {
-    const { key, repeat, altKey, ctrlKey, metaKey, shiftKey } = event;
-    if (key !== 'ArrowLeft' && key !== 'ArrowRight') return;
-    // With one of these, the arrows belong to the browser, or turn the map.
-    if (altKey || ctrlKey || metaKey || shiftKey || this.stops().length === 0) return;
+    if (!isSidewaysKey(event) || this.stops().length === 0) return;
     event.preventDefault();
     event.stopPropagation();
     // Holding the key would rush through the whole trail.
-    if (!repeat) this.goTo(key === 'ArrowLeft' ? this.before() : this.next());
+    if (!event.repeat) this.goTo(event.key === 'ArrowLeft' ? this.before() : this.next());
+  }
+
+  private focus(): void {
+    this.article().nativeElement.focus({ preventScroll: true });
+  }
+
+  protected onFocus({ target }: FocusEvent): void {
+    this.highlight.isKeyboardInNote.set((target as HTMLElement).matches(':focus-visible'));
+  }
+
+  /** Nowhere to go means that the focus was lost, or that the note is closing. */
+  protected onBlur({ relatedTarget }: FocusEvent): void {
+    if (relatedTarget) this.highlight.isKeyboardInNote.set(false);
+  }
+
+  /** The button disappears, so the focus goes to the whole note first. */
+  protected tryAgain(): void {
+    this.focus();
+    this.details.reload();
   }
 
   protected goTo(place: OpenedPlace['place'] | undefined): void {

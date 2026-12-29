@@ -24,7 +24,7 @@ p {
   text-wrap: pretty;
 }
 
-button {
+.line {
   --space: 0.45rem;
 
   position: relative;
@@ -103,6 +103,40 @@ button {
   font-size: 1.1rem;
   line-height: 1.25;
   transition: opacity var(--fade);
+}
+
+// Only seen while the keyboard is on it. The mouse has the same button on the map, and the note
+// needs the same room.
+.follow {
+  display: none;
+  margin: 0.3rem 0 0.5rem 2.3rem;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--quiet);
+  border-radius: 2rem;
+  background: none;
+  color: inherit;
+  font: italic 400 1.05rem var(--title-font);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  &:not(:focus) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (width >= 70rem) {
+  .follow {
+    display: block;
+  }
 }
 
 // For screen readers. The caption on the map shows the details of the lit trail.

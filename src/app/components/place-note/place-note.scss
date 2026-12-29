@@ -43,6 +43,8 @@ article {
   color: var(--text);
   font: 350 1.02rem/1.5 var(--font);
   pointer-events: auto;
+  // It only gets the focus from the app, when it opens. The buttons show theirs.
+  outline: none;
 
   // Soft darkness, so that the map does not show through the text.
   &::before {
@@ -55,6 +57,12 @@ article {
     opacity: 0.92;
     content: '';
   }
+}
+
+.words {
+  display: flex;
+  flex: none;
+  flex-direction: column;
 }
 
 h2 {
@@ -196,13 +204,13 @@ button {
   font: inherit;
   cursor: pointer;
 
-  &:hover:enabled {
+  &:hover:not([aria-disabled='true']) {
     text-decoration: underline;
     text-decoration-color: var(--hair);
     text-underline-offset: 0.25em;
   }
 
-  &:disabled {
+  &[aria-disabled='true'] {
     opacity: 0.35;
     cursor: default;
   }
