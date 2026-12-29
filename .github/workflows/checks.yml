@@ -2,10 +2,11 @@ name: Checks
 
 on: push
 
-# A new push to the same branch makes the running checks pointless.
+# A new push to the same branch makes the running checks pointless. On main, they also publish the
+# app, which should not stop halfway.
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -34,7 +35,8 @@ jobs:
         run: npm test -- --watch=false
       - name: Build
         if: ${{ !cancelled() }}
-        run: npm run build
+        # The address of the published app ends with this folder.
+        run: npm run build -- --base-href /wiki-pulse/
       # Chrome is already there.
       - name: Install Safari's engine
         if: ${{ !cancelled() }}
@@ -50,3 +52,29 @@ jobs:
           path: tmp/e2e
           if-no-files-found: ignore
           retention-days: 7
+      # The licences of the libraries and fonts ask for this.
+      - name: Add licences
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          cat dist/wiki-pulse/3rdpartylicenses.txt node_modules/@fontsource*/*/LICENSE \
+            > dist/wiki-pulse/browser/licences.txt
+      - uses: actions/upload-pages-artifact@v5
+        if: ${{ github.ref == 'refs/heads/main' }}
+        with:
+          path: dist/wiki-pulse/browser
+
+  # Only runs if every check has passed.
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5
