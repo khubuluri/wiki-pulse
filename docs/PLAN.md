@@ -1,6 +1,6 @@
 # Wiki Pulse plan
 
-**Status:** Phase 4 (Follow a trail) · next task: a trail that grows while somebody is reading it
+**Status:** Phase 4 (Follow a trail) · next task: everything works with the keyboard alone
 
 ## Goal
 "See what people around the world are working on right now, one glowing trail at a time."
@@ -190,7 +190,8 @@ Branch: `phase-4-cards`
 - [x] Next and back, with mouse, touch and keyboard. Short hops glide; long jumps zoom out and back in. Any touch of the map stops it. Without animations, it jumps
   - The opened place loads first, then the next 5 as one group, and 5 more when 2 are left. Photos only for the next 2, because they are the heaviest part. Going back loads nothing again.
   - A trail of 14 places takes 13 requests instead of 42, and after the first place the text is there at once.
-- [ ] A trail that grows while somebody is reading it
+- [x] A trail that grows while somebody is reading it
+  - The text and the map stay still. The new number glows for a moment, and so does Next if there was no next place before.
 - [ ] Everything works with the keyboard alone, and the focus never gets lost
   - → also starts a chosen trail, so that one key does the whole trip. While the map itself is selected, → still moves the map. Today, the button that starts a trail comes after the whole list and the map.
   - Opened by keyboard, the note gets the focus, so that screen readers read it out. Closing it returns to the trail in the list. Today, the focus is lost when the note opens.

@@ -269,6 +269,42 @@ describe('PlaceNote', () => {
       expect(buttons()[1].disabled).toBe(false);
     });
 
+    describe('lights up what is new when it grows', () => {
+      const glowing = () =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll('.joined')].map((element) =>
+          element.textContent?.replace(/\s+/g, ' ').trim(),
+        );
+      const grow = async (id: string) => {
+        const [current] = trails();
+        const stops = [...current.stops, { place: place(id), time: start }];
+        trails.set([{ ...current, stops }]);
+        await settle();
+      };
+
+      it('with the way to the next place, if there was none before', async () => {
+        await open(third, 'A');
+        await answer();
+        expect(glowing()).toEqual([]);
+        await grow('Poti');
+        expect(glowing()).toEqual(['4', 'Next →']);
+        // A new element, because the old one would not light up again.
+        const before = find('.position .joined');
+        await grow('Kutaisi');
+        expect(glowing()).toEqual(['5', 'Next →']);
+        expect(find('.position .joined')).not.toBe(before);
+      });
+
+      it('but only the number in the middle of a trail, and nothing once it goes on', async () => {
+        await open(second, 'A');
+        await answer();
+        await grow('Poti');
+        expect(glowing()).toEqual(['4']);
+        highlight.open(third, 'A');
+        await update();
+        expect(glowing()).toEqual([]);
+      });
+    });
+
     it('has no such buttons or keys for a single edit', async () => {
       await open(first);
       expect(find('nav')).toBeNull();

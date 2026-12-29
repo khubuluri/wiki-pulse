@@ -17,10 +17,17 @@
       >
         <span aria-hidden="true">←</span> Back
       </button>
-      <span class="position">{{ position().number }} of {{ position().count }}</span>
+      <span class="position">
+        {{ position().number }} of
+        <!-- A list of one, so that each new number lights up. -->
+        @for (trail of [position()]; track trail.count) {
+          <span [class.joined]="hasGrown()">{{ trail.count }}</span>
+        }
+      </span>
       <button
         type="button"
         aria-keyshortcuts="ArrowRight"
+        [class.joined]="goesOn()"
         [disabled]="!next()"
         (click)="goTo(next())"
       >

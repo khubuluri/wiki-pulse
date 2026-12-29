@@ -224,3 +224,18 @@ button {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+// A new place has just joined the trail. The words are being read, so nothing moves.
+.joined {
+  animation: join calc(var(--fade) * 5) ease-out;
+}
+
+@keyframes join {
+  0%,
+  40% {
+    color: #fff6dc;
+    text-shadow:
+      0 0 0.4em #ffc65c,
+      0 0 1em #ffc65c;
+  }
+}

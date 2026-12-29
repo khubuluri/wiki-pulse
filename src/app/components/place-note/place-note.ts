@@ -1,4 +1,13 @@
-import { Component, DestroyRef, computed, effect, inject, input } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  untracked,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { LANGUAGES } from '../../models/language';
 import { Picture } from '../../models/place-details';
@@ -53,6 +62,17 @@ export class PlaceNote {
     number: this.index() + 1,
     count: this.stops().length,
   }));
+
+  /** How long the trail was when this place was opened. */
+  private readonly countBefore = linkedSignal({
+    source: this.opened,
+    computation: () => untracked(this.stops).length,
+  });
+  protected readonly hasGrown = computed(() => this.stops().length > this.countBefore());
+  /** There was no next place until now. */
+  protected readonly goesOn = computed(
+    () => this.hasGrown() && this.position().number === this.countBefore(),
+  );
 
   protected readonly line = computed(() => {
     const dot = this.dot();
