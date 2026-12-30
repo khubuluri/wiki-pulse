@@ -28,6 +28,8 @@ const mapLibre = vi.hoisted(() => {
   const canvas = { style: { cursor: '' } };
   const container = { clientWidth: 1000, clientHeight: 1000 };
   const center = { lng: 0, lat: 0 };
+  /** Far out, unless a test comes closer. */
+  const view = { zoom: 2 };
   const map = {
     on: vi.fn(),
     addSource: vi.fn(),
@@ -45,15 +47,15 @@ const mapLibre = vi.hoisted(() => {
     flyTo: vi.fn(),
     jumpTo: vi.fn(),
     getCenter: () => center,
+    getZoom: () => view.zoom,
     panBy: vi.fn(),
-    easeTo: vi.fn(),
     isMoving: vi.fn(() => false),
     dragPan: { enable: vi.fn() },
     getStyle: () => ({ layers: [] }),
     setStyle: vi.fn(),
     remove: vi.fn(),
   };
-  return { sources, paint, markers, map, canvas, container, center };
+  return { sources, paint, markers, map, canvas, container, center, view };
 });
 
 vi.mock('maplibre-gl', () => ({
@@ -1001,6 +1003,7 @@ describe('EditMap', () => {
     });
     afterEach(() => {
       mapLibre.container.clientWidth = 1000;
+      mapLibre.view.zoom = 2;
     });
     const note = () => (fixture.nativeElement as HTMLElement).querySelector('app-place-note');
     const click = async (place?: Place) => {
@@ -1061,6 +1064,7 @@ describe('EditMap', () => {
       });
 
       it('only moves the map up for a single edit that it would cover', async () => {
+        mapLibre.view.zoom = 9;
         hold('upright');
         await click(at('high', 20, 9));
         highlight.open(at('high', 20, 9));
@@ -1077,7 +1081,18 @@ describe('EditMap', () => {
         expect(map.panBy).toHaveBeenCalledOnce();
       });
 
+      it('flies to a single edit, into the strip above the note', async () => {
+        hold('upright');
+        highlight.open(at('low', 20, 20));
+        await fixture.whenStable();
+        expect(map.panBy).not.toHaveBeenCalled();
+        const [flight] = map.flyTo.mock.lastCall!;
+        expect(flight).toMatchObject({ center: [20, 20], zoom: 8 });
+        expect(flight.offset[1]).toBeCloseTo(-79.4, 1);
+      });
+
       it('stays clear of the dot when the phone is turned', async () => {
+        mapLibre.view.zoom = 9;
         hold('on its side');
         await fire('resize');
         highlight.open(at('low', 20, 20));
@@ -1140,47 +1155,89 @@ describe('EditMap', () => {
     });
 
     describe('about a single edit', () => {
-      it('does not move the map if its dot is clear', async () => {
-        await click(at('clear', 60));
-        highlight.open(at('clear', 60));
-        await fixture.whenStable();
-        await click();
-        expect(map.panBy).not.toHaveBeenCalled();
-        expect(map.easeTo).not.toHaveBeenCalled();
-      });
+      const closer = { center: [20, 40], zoom: 8, offset: [192, 0], duration: 3_000 };
+      const back = { center: mapLibre.center, zoom: 2, duration: 3_000 };
+      const moveByHand = () => fire('movestart', { originalEvent: new Event('mousemove') });
 
-      it('moves the map aside if it would cover its dot, and back after that', async () => {
+      it('flies to it, and back to where the map was after that', async () => {
         await click(under);
-        expect(map.flyTo).not.toHaveBeenCalled();
-        // From 200 pixels to 454, which is 70 beside the note.
-        expect(map.panBy.mock.calls).toEqual([[[-254, 0], { duration: 700 }]]);
+        expect(map.flyTo.mock.calls).toEqual([[closer]]);
+        mapLibre.view.zoom = 8;
         await click();
-        expect(map.easeTo.mock.calls).toEqual([[{ center: mapLibre.center, duration: 700 }]]);
+        expect(map.flyTo.mock.calls).toEqual([[closer], [back]]);
 
         // Only once.
         highlight.selected.set(undefined);
         await fixture.whenStable();
-        expect(map.easeTo).toHaveBeenCalledOnce();
+        expect(map.flyTo).toHaveBeenCalledTimes(2);
       });
 
-      it('leaves the map where the visitor moved it', async () => {
+      it('also goes back after another one nearby, and if the visitor looked around', async () => {
         await click(under);
-        // The map's own move does not count.
-        await fire('movestart', {});
-        await fire('movestart', { originalEvent: new Event('mousemove') });
+        // The end of the flight can be off by a hair.
+        mapLibre.view.zoom = 7.9999;
+        await moveByHand();
+        highlight.open(at('clear', 60));
+        await fixture.whenStable();
+        expect(map.flyTo).toHaveBeenCalledOnce();
         await click();
-        expect(map.easeTo).not.toHaveBeenCalled();
+        expect(map.flyTo.mock.lastCall).toEqual([back]);
+      });
+
+      it('jumps there and back without motion', async () => {
+        TestBed.inject(MotionService).toggle();
+        await click(under);
+        mapLibre.view.zoom = 8;
+        await click();
+        const without = { duration: 0 };
+        expect(map.flyTo.mock.calls).toEqual([
+          [{ ...closer, ...without }],
+          [{ ...back, ...without }],
+        ]);
       });
 
       it('goes back to the world when it was opened from a trail', async () => {
         await click(near);
+        mapLibre.view.zoom = 9;
         map.flyTo.mockClear();
-        await click(at('clear', 60));
         highlight.open(at('clear', 60));
         await fixture.whenStable();
         expect(map.flyTo).not.toHaveBeenCalled();
         await click();
         expect(map.flyTo).toHaveBeenCalledOnce();
+        expect(map.flyTo.mock.lastCall?.[0].zoom).toBeLessThan(3);
+      });
+
+      describe('when the map is already close', () => {
+        beforeEach(() => {
+          mapLibre.view.zoom = 9;
+        });
+
+        it('does not move the map if its dot is clear', async () => {
+          highlight.open(at('clear', 60));
+          await fixture.whenStable();
+          await click();
+          expect(map.panBy).not.toHaveBeenCalled();
+          expect(map.flyTo).not.toHaveBeenCalled();
+        });
+
+        it('moves the map aside if it would cover its dot, and back after that', async () => {
+          await click(under);
+          expect(map.flyTo).not.toHaveBeenCalled();
+          // From 200 pixels to 454, which is 70 beside the note.
+          expect(map.panBy.mock.calls).toEqual([[[-254, 0], { duration: 700 }]]);
+          await click();
+          expect(map.flyTo.mock.calls).toEqual([[{ ...back, zoom: 9, duration: 700 }]]);
+        });
+
+        it('leaves the map where the visitor moved it', async () => {
+          await click(under);
+          // The map's own move does not count.
+          await fire('movestart', {});
+          await moveByHand();
+          await click();
+          expect(map.flyTo).not.toHaveBeenCalled();
+        });
       });
     });
 
