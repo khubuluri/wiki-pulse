@@ -15,7 +15,7 @@ import {
 } from 'rxjs';
 import { articleKey } from '../models/article';
 import { LANGUAGES, LanguageCode } from '../models/language';
-import { Place } from '../models/place';
+import { PossiblePlace } from '../models/place';
 import { WikiEdit } from '../models/wiki-edit';
 import { RecentChangesResponse, toEdits, toPlaces } from './wikipedia-api';
 import { WikipediaClient } from './wikipedia-client';
@@ -29,7 +29,7 @@ const RETRY_MS = [1_000, 3_000];
 interface Loaded {
   readonly answeredAt: Date | null;
   readonly edits: readonly WikiEdit[];
-  readonly places: readonly Place[];
+  readonly places: readonly PossiblePlace[];
 }
 
 /** Loads the edits of the last 20 minutes, together with their places. */
@@ -40,7 +40,7 @@ export class RecentEditsService {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly loadedEdits = signal<readonly WikiEdit[]>([]);
-  private readonly loadedPlaces = signal<readonly Place[]>([]);
+  private readonly loadedPlaces = signal<readonly PossiblePlace[]>([]);
   private readonly loadedKeys = signal<ReadonlySet<string>>(new Set());
 
   /** Where the first load started. */

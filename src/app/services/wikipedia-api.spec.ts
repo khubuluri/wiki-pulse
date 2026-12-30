@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { recentChange } from '../../testing';
 import { toHumanArticleEdit } from './recent-change';
-import { WikipediaApiError, rateLimitWait, toEdits, toPlaces } from './wikipedia-api';
+import { WikipediaApiError, rateLimitWait, toEdits, toLocations, toPlaces } from './wikipedia-api';
 
 describe('toPlaces', () => {
   it('keeps only articles with a location on Earth', () => {
@@ -25,6 +25,47 @@ describe('toPlaces', () => {
     expect(places).toEqual([
       { id: 'Q994', language: 'en', title: 'Tbilisi', longitude: 44.8, latitude: 41.7 },
     ]);
+  });
+
+  it('keeps Georgian articles without a location, if Wikidata can be asked about them', () => {
+    const pages = [
+      { title: 'ბათუმი', pageprops: { wikibase_item: 'Q25475' } },
+      { title: 'ახალი სოფელი' },
+    ];
+
+    expect(toPlaces({ query: { pages } }, 'ka')).toEqual([
+      { id: 'Q25475', language: 'ka', title: 'ბათუმი' },
+    ]);
+  });
+});
+
+describe('toLocations', () => {
+  const at = (lat: number, lon: number, primary?: boolean, globe = 'earth') => ({
+    lat,
+    lon,
+    globe,
+    primary,
+  });
+  const locationOf = (...coordinates: ReturnType<typeof at>[]) =>
+    toLocations({ query: { pages: [{ title: 'Q1', coordinates }] } }).get('Q1');
+
+  it('prefers the main coordinates to those of an outermost point', () => {
+    expect(locationOf(at(43.6, 40.2), at(42, 43.5, true))).toEqual({
+      latitude: 42,
+      longitude: 43.5,
+    });
+  });
+
+  it('takes the first ones if none are marked as the main ones', () => {
+    expect(locationOf(at(37.94, 27.34), at(37.95, 27.35))).toEqual({
+      latitude: 37.94,
+      longitude: 27.34,
+    });
+  });
+
+  it('leaves out pages without a location on Earth', () => {
+    expect(locationOf()).toBeUndefined();
+    expect(locationOf(at(-5.4, 137.8, true, 'mars'))).toBeUndefined();
   });
 });
 

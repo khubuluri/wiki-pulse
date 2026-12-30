@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { articleKey, articleUrl } from '../models/article';
-import { LanguageCode } from '../models/language';
-import { Place } from '../models/place';
+import { LANGUAGES_WITHOUT_COORDINATES, LanguageCode } from '../models/language';
+import { Location, PossiblePlace } from '../models/place';
 import { WikiEdit } from '../models/wiki-edit';
 import { privateEditorId } from './private-editors';
 
@@ -20,6 +20,7 @@ export interface CoordinatesResponse extends ApiResponse {
         readonly lat: number;
         readonly lon: number;
         readonly globe: string;
+        readonly primary?: boolean;
       }[];
       readonly pageprops?: { readonly wikibase_item?: string };
     }[];
@@ -49,21 +50,33 @@ export class WikipediaApiError extends Error {
   }
 }
 
-export function toPlaces(response: CoordinatesResponse, language: LanguageCode): Place[] {
+export function toPlaces(response: CoordinatesResponse, language: LanguageCode): PossiblePlace[] {
   return (response.query?.pages ?? []).flatMap(({ title, coordinates, pageprops }) => {
     const location = coordinates?.find(isOnEarth);
-    if (!location) return [];
+    const item = pageprops?.wikibase_item;
+    if (!location) {
+      return item && LANGUAGES_WITHOUT_COORDINATES.has(language)
+        ? [{ id: item, language, title }]
+        : [];
+    }
 
-    const id = pageprops?.wikibase_item ?? articleKey({ language, title });
+    const id = item ?? articleKey({ language, title });
     return [{ id, language, title, longitude: location.lon, latitude: location.lat }];
   });
 }
 
-/** The titles of the pages that have coordinates. On Wikidata, a title is an ID such as Q994. */
-export function toLocatedTitles(response: CoordinatesResponse): string[] {
-  return (response.query?.pages ?? [])
-    .filter(({ coordinates }) => coordinates?.some(isOnEarth))
-    .map(({ title }) => title);
+/**
+ * Where the pages are that have coordinates, by title. On Wikidata, a title is an ID such as Q994.
+ * A country also has those of its outermost points there, so the main ones come first.
+ */
+export function toLocations(response: CoordinatesResponse): Map<string, Location> {
+  return new Map(
+    (response.query?.pages ?? []).flatMap(({ title, coordinates }) => {
+      const onEarth = coordinates?.filter(isOnEarth) ?? [];
+      const main = onEarth.find(({ primary }) => primary) ?? onEarth[0];
+      return main ? [[title, { longitude: main.lon, latitude: main.lat }] as const] : [];
+    }),
+  );
 }
 
 /** Craters on Mars and the Moon have coordinates too. */

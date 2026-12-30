@@ -15,6 +15,9 @@ export const LANGUAGES = {
 
 export type LanguageCode = keyof typeof LANGUAGES;
 
+/** Their articles show coordinates, but the API does not give them. Wikidata has them too. */
+export const LANGUAGES_WITHOUT_COORDINATES: ReadonlySet<LanguageCode> = new Set(['ka']);
+
 /** Turns a wiki name such as `enwiki` into its language, or `null` if we do not follow it. */
 export function languageOfWiki(wiki: string | undefined): LanguageCode | null {
   const code = wiki?.match(/^(\w+)wiki$/)?.[1];

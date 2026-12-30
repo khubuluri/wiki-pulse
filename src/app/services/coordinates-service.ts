@@ -16,7 +16,7 @@ import {
 } from 'rxjs';
 import { Article, articleKey } from '../models/article';
 import { LanguageCode } from '../models/language';
-import { Place } from '../models/place';
+import { PossiblePlace } from '../models/place';
 import { EditFeedService } from './edit-feed-service';
 import { RecentEditsService } from './recent-edits-service';
 import { CoordinatesResponse, toPlaces } from './wikipedia-api';
@@ -49,9 +49,9 @@ export class CoordinatesService {
           mergeMap((titles) => this.lookUp(titles$.key, titles)),
         ),
       ),
-      scan(addPlaces, new Map<string, Place>()),
+      scan(addPlaces, new Map<string, PossiblePlace>()),
     ),
-    { initialValue: new Map<string, Place>() },
+    { initialValue: new Map<string, PossiblePlace>() },
   );
 
   /** The place each article is about, by article key. Articles without a place are left out. */
@@ -69,7 +69,10 @@ export class CoordinatesService {
     return !this.recent.articleKeys().has(articleKey({ language, title }));
   }
 
-  private lookUp(language: LanguageCode, titles: readonly string[]): Observable<readonly Place[]> {
+  private lookUp(
+    language: LanguageCode,
+    titles: readonly string[],
+  ): Observable<readonly PossiblePlace[]> {
     const params = {
       action: 'query',
       prop: 'coordinates|pageprops',
@@ -100,9 +103,9 @@ function inBatches(titles: readonly string[]): string[][] {
 }
 
 function addPlaces(
-  known: ReadonlyMap<string, Place>,
-  found: readonly Place[],
-): ReadonlyMap<string, Place> {
+  known: ReadonlyMap<string, PossiblePlace>,
+  found: readonly PossiblePlace[],
+): ReadonlyMap<string, PossiblePlace> {
   if (found.length === 0) return known;
   return new Map([...known, ...found.map((place) => [articleKey(place), place] as const)]);
 }

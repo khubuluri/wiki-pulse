@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { fakeFeed, fakePlayback, fakeRecentEdits } from '../../testing';
 import { articleKey } from '../models/article';
-import { Place } from '../models/place';
+import { Place, PossiblePlace } from '../models/place';
 import { ConfirmedPlacesService } from './confirmed-places-service';
 import { CoordinatesService } from './coordinates-service';
 import { TrailService } from './trail-service';
@@ -18,11 +18,13 @@ const place = (id: string, title = id): Place => ({
   latitude: 0,
 });
 
+const batumi: PossiblePlace = { id: 'Q25475', language: 'ka', title: 'ბათუმი' };
+
 describe('ConfirmedPlacesService', () => {
   let service: ConfirmedPlacesService;
   let http: HttpTestingController;
   let recent: ReturnType<typeof fakeRecentEdits>;
-  const found = signal<ReadonlyMap<string, Place>>(new Map());
+  const found = signal<ReadonlyMap<string, PossiblePlace>>(new Map());
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -48,7 +50,7 @@ describe('ConfirmedPlacesService', () => {
     vi.restoreAllMocks();
   });
 
-  const find = (...places: Place[]) => {
+  const find = (...places: PossiblePlace[]) => {
     found.update((known) => new Map([...known, ...places.map((p) => [articleKey(p), p] as const)]));
     TestBed.tick();
   };
@@ -78,6 +80,43 @@ describe('ConfirmedPlacesService', () => {
 
     answer(check, 'Q994');
     expect(confirmed()).toEqual(['Tbilisi']);
+  });
+
+  it('takes the location from Wikidata only if the article gives none', () => {
+    find(batumi, place('Q994', 'Tbilisi'));
+    const [check] = checksAfter(BATCH_WINDOW_MS);
+    answer(check, 'Q25475', 'Q994');
+
+    expect([...service.placeByArticle().values()]).toEqual([
+      { ...batumi, longitude: 1, latitude: 1 },
+      place('Q994', 'Tbilisi'),
+    ]);
+  });
+
+  it('keeps such a place the same object when others are found, so that the map stays still', () => {
+    find(batumi);
+    const [first] = checksAfter(BATCH_WINDOW_MS);
+    answer(first, 'Q25475');
+    const before = service.placeByArticle().get(articleKey(batumi));
+
+    find(place('Q994', 'Tbilisi'));
+    const [second] = checksAfter(BATCH_WINDOW_MS);
+    answer(second, 'Q994');
+    expect(confirmed()).toHaveLength(2);
+    expect(service.placeByArticle().get(articleKey(batumi))).toBe(before);
+  });
+
+  it('leaves out a place without any location, also if Wikidata cannot be asked', () => {
+    const person: PossiblePlace = { id: 'Q937', language: 'ka', title: 'ალბერტ აინშტაინი' };
+    find(person);
+    const [check] = checksAfter(BATCH_WINDOW_MS);
+    answer(check);
+    expect(confirmed()).toEqual([]);
+
+    find(batumi);
+    checksAfter(BATCH_WINDOW_MS)[0].flush('', { status: 500, statusText: 'Server Error' });
+    checksAfter(0)[0].flush('', { status: 500, statusText: 'Server Error' });
+    expect(confirmed()).toEqual([]);
   });
 
   it('asks about each item once, even for articles in several languages', () => {
