@@ -144,16 +144,6 @@ p {
   }
 }
 
-// For screen readers. The caption on the map shows the details of the lit trail.
-.only-read-out {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 // Keeps its line until it has faded out. The time is 0 without motion.
 .leaving {
   animation: leaving calc(var(--fade) * 2.5) ease-in both;

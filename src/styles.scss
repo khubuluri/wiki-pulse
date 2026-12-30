@@ -179,3 +179,13 @@ body {
     transform: scale(0.35);
   }
 }
+
+// Only for screen readers.
+.only-read-out {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

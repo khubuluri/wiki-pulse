@@ -78,6 +78,15 @@ export class PlaceNote {
     count: this.stops().length,
   }));
 
+  /** Such as "Gori, city in Georgia, 2 of 5". Empty until the article is there, so it is said once. */
+  protected readonly announcement = computed(() => {
+    if (this.details.error()) return `${this.place().title}, the article could not be loaded`;
+    if (this.details.isLoading() || !this.details.hasValue()) return '';
+    const { title, description } = this.details.value();
+    const { number, count } = untracked(this.position);
+    return [title, description, number > 0 && `${number} of ${count}`].filter(Boolean).join(', ');
+  });
+
   /** Whether the visitor goes through this trail, instead of only looking at one place. */
   private readonly isFollowing = linkedSignal({
     // Only another trail starts this again, not another place of the same one.

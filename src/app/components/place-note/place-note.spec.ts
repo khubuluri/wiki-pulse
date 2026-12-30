@@ -445,16 +445,50 @@ describe('PlaceNote', () => {
       expect(document.activeElement).toBe(article());
     });
 
-    it('has each new place read out once all of it is there, but not its age', async () => {
-      await show('keyboard');
-      const words = () => find('[aria-live=polite]')!;
-      const before = words();
-      expect(words().getAttribute('aria-busy')).toBe('true');
-      await answer();
-      expect(words()).toBe(before);
-      expect(words().getAttribute('aria-busy')).toBe('false');
-      expect(words().textContent).toContain('Tbilisi is a city.');
-      expect(words().textContent).not.toContain('minutes ago');
+    describe('says to screen readers', () => {
+      /** Everything that is announced, wherever it is in the note. */
+      const said = () =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll('[aria-live], [role=status]')]
+          .map(({ textContent }) => textContent.trim())
+          .join(' | ');
+
+      it('which place it is, but not the whole text, and only once it is there', async () => {
+        await open(first, 'A');
+        expect(said()).toBe('');
+        await answer({ picture: undefined });
+        expect(said()).toBe('Tbilisi, capital of Georgia, 1 of 3');
+        await answer({ picture });
+        expect(said()).toBe('Tbilisi, capital of Georgia, 1 of 3');
+
+        find('nav button:last-child')!.click();
+        await update();
+        expect(said()).toBe('');
+        await answer({ title: 'Gori', description: null });
+        expect(said()).toBe('Gori, 2 of 3');
+      });
+
+      it('nothing more when the trail grows, because somebody may be reading', async () => {
+        await open(first, 'A');
+        await answer();
+        const stops = [...trail.stops, { place: place('Poti'), time: start }];
+        trails.set([{ ...trail, stops }]);
+        await settle();
+        expect(text('.position')).toBe('1 of 4');
+        expect(said()).toBe('Tbilisi, capital of Georgia, 1 of 3');
+      });
+
+      it('no position outside a trail', async () => {
+        await open(first);
+        await answer();
+        expect(said()).toBe('Tbilisi, capital of Georgia');
+      });
+
+      it('that an article could not be loaded', async () => {
+        await open(first);
+        details.error(new Error('Failed to fetch'));
+        await settle();
+        expect(said()).toBe('Tiflis, the article could not be loaded');
+      });
     });
   });
 

@@ -17,6 +17,7 @@
           (blur)="highlight.hovered.set(undefined)"
         >
           <span class="subject">{{ trail.text.subject }}</span>
+          <!-- The caption on the map shows this for the lit trail. -->
           <span class="detail only-read-out">{{ trail.text.detail }}</span>
         </button>
         @if (trail.editor === highlight.selected() && !highlight.opened()) {

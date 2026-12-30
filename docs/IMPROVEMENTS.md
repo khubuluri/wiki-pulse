@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Say less to screen readers](#say-less-to-screen-readers) | 239 characters at each place | 60 |
 | [Get over a short failure on opening](#get-over-a-short-failure-on-opening) | No trails within 24 seconds | The first after 10.7 seconds |
 | [Load ahead only for those who follow](#load-ahead-only-for-those-who-follow) | 6 of 10 notes without text | 0 of 10 |
 | [Take out only the pronunciation](#take-out-only-the-pronunciation) | 63 of 753 texts faulty | 0 found |
@@ -19,6 +20,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Say less to screen readers
+*30 December 2026*
+
+- **Problem:** with a screen reader, following a trail was tiring. It read out far too much at every place.
+- **Cause:** the whole note was marked as something to announce, with its title, description, coordinates and text. The automatic accessibility checks found nothing wrong with that. I only noticed it by listening to Narrator, the screen reader of Windows.
+- **Fix:** only one short line is announced, such as "Olton, Texas, City in Texas, United States, 2 of 16". The text is still in the note for those who want to read on.
+- **Result:** in 12 places opened one after another, the whole note had 239 characters on average. The announced lines have about 60.
+- **What it does not solve:** I only tested Narrator. Other screen readers may behave differently.
 
 ## Get over a short failure on opening
 *30 December 2026*
