@@ -74,6 +74,8 @@ const HOP_MS = 1_600;
 const HOP_ZOOM = { min: 5, max: 13 };
 /** How far apart two places of a trail usually are on the screen then, or a third of a small one. */
 const HOP_PIXELS = 220;
+/** How close the map comes to a single edit: its towns and roads, and still the area around it. */
+const SINGLE_ZOOM = 8;
 /** The left part of the map that the note lies on when it is beside the free part. */
 const NOTE_RIGHT = 384;
 /** Where the dot is in the strip above the note. Slightly higher than the middle, because of the credits. */
@@ -154,8 +156,8 @@ export class EditMap {
     return { place, x: at.x, y: at.y, shift: nameX - at.x, isBelow: at.y < 60 };
   });
 
-  /** Where the map was before it made room for a note, unless the visitor has moved it since. */
-  private beforeNote: LngLat | undefined;
+  /** Where the map was before it moved for a single edit, unless the visitor has moved it since. */
+  private beforeNote: { center: LngLat; zoom: number } | undefined;
 
   /** Whether the map is at a trail, instead of showing the world. */
   private isAtTrail = false;
@@ -216,7 +218,7 @@ export class EditMap {
         if (opened) this.goToPlace(map, opened.place, trail);
         else if (trail || this.isAtTrail) this.goTo(map, trail);
         else this.moveBack(map);
-        // The map stays where it is for a single edit, and only goes back when that is closed.
+        // For a single edit opened from a trail, the map only goes back when that is closed.
         this.isAtTrail = trail !== undefined || (opened !== undefined && this.isAtTrail);
       });
     });
@@ -361,8 +363,10 @@ export class EditMap {
     map.on('move', () => this.findDot(map));
     map.on('movestart', ({ originalEvent }) => {
       this.pointedAt.set(undefined);
-      // Only the visitor's own moves come from an event.
-      if (originalEvent) this.beforeNote = undefined;
+      // Only the visitor's own moves come from an event. Without them the map would still be far out,
+      // so it goes back there even if they looked around a little.
+      const cameCloser = this.beforeNote && this.beforeNote.zoom < SINGLE_ZOOM;
+      if (originalEvent && !cameCloser) this.beforeNote = undefined;
     });
   }
 
@@ -393,39 +397,40 @@ export class EditMap {
     else this.goTo(map, trail);
   }
 
-  /** Flies to a place of a trail. For a single edit, the map only makes room if need be. */
+  /** Flies to a place. If the map is already close to a single edit, it only makes room if need be. */
   private goToPlace(map: MapLibreMap, place: Place, trail: Trail | undefined): void {
     const center = nearCenter(map, place);
     const { x, y } = map.project(center);
     const free = this.freeWidth();
     const height = map.getContainer().clientHeight;
     const layout = noteLayout();
-    if (!trail) {
+    const view = { center: map.getCenter(), zoom: map.getZoom() };
+    // The end of a flight can be off by a hair.
+    if (!trail && view.zoom > SINGLE_ZOOM - 0.01) {
       const left = layout === 'beside' ? Math.min(0, x - NOTE_RIGHT - CLEAR_PIXELS) : 0;
       const down = layout === 'below' ? Math.max(0, y - height * STRIP + CLEAR_PIXELS) : 0;
       if (!left && !down) return;
-      this.beforeNote ??= map.getCenter();
+      this.beforeNote ??= view;
       map.panBy([left, down], { duration: this.motion.on() ? FADE_MS : 0 });
       return;
     }
 
-    this.beforeNote = undefined;
-    const { min, max } = HOP_ZOOM;
-    const zoom = Math.min(
-      max,
-      Math.max(min, zoomForHops(trail, Math.min(HOP_PIXELS, free / 3), WORLD_PIXELS)),
-    );
+    this.beforeNote = trail ? undefined : (this.beforeNote ?? view);
+    const zoom = trail ? zoomInTrail(trail, free) : SINGLE_ZOOM;
     // The dot comes to the middle of what the note leaves free.
     const right = layout === 'beside' ? NOTE_RIGHT / 2 : 0;
     const down = layout === 'below' ? height * (STRIP * IN_STRIP - 0.5) : 0;
     const isNear = x >= 0 && x <= free && y >= 0 && y <= height;
-    const duration = this.motion.on() ? (isNear ? HOP_MS : FLIGHT_MS) : 0;
+    const isShort = isNear && trail !== undefined;
+    const duration = this.motion.on() ? (isShort ? HOP_MS : FLIGHT_MS) : 0;
     map.flyTo({ center, zoom, offset: [right, down], duration });
   }
 
   private moveBack(map: MapLibreMap): void {
     if (!this.beforeNote) return;
-    map.easeTo({ center: this.beforeNote, duration: this.motion.on() ? FADE_MS : 0 });
+    const isFar = Math.abs(map.getZoom() - this.beforeNote.zoom) > 1;
+    const duration = this.motion.on() ? (isFar ? FLIGHT_MS : FADE_MS) : 0;
+    map.flyTo({ ...this.beforeNote, duration });
     this.beforeNote = undefined;
   }
 
@@ -530,6 +535,12 @@ function addAnimated(map: MapLibreMap, at: Position, className: string): HTMLEle
   const marker = new Marker({ element }).setLngLat([at[0], at[1]]).addTo(map);
   element.addEventListener('animationend', () => marker.remove());
   return element;
+}
+
+function zoomInTrail(trail: Trail, freeWidth: number): number {
+  const { min, max } = HOP_ZOOM;
+  const pixels = Math.min(HOP_PIXELS, freeWidth / 3);
+  return Math.min(max, Math.max(min, zoomForHops(trail, pixels, WORLD_PIXELS)));
 }
 
 /** As far out as needed to see every continent, but not twice. Phones show only a part. */

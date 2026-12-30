@@ -16,8 +16,11 @@ test('opens the place of a dot on the map', async ({ app, page }) => {
   await expect(heading).toHaveText('Lonely Museum');
   await expect(note).toContainText('Lonely Museum is an invented museum.');
   await expect(position).toBeHidden();
+  // The map flies there, and back once the note is closed.
+  await app.wait(5);
   await clickOnNothing();
   await expect(note).toBeHidden();
+  await app.wait(5);
 
   // A dot of a trail opens the note at that place, and chooses the trail.
   await app.pointAt(BRIDGES[1]);
