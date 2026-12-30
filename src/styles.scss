@@ -115,7 +115,8 @@ body {
     height: var(--size);
     margin: calc(var(--size) / -2);
     border-radius: 50%;
-    background: var(--color);
+    // The same soft edge as on the map.
+    background: radial-gradient(closest-side, var(--color) var(--core), transparent);
     animation: old-place 2s ease-in both;
     content: '';
   }

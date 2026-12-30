@@ -294,17 +294,36 @@ describe('EditMap', () => {
     });
   });
 
+  /** What the map calculates for a place with these properties. */
+  const evaluate = (layer: string, property: string, properties: object, zoom = 5) => {
+    const [added] = mapLibre.map.addLayer.mock.calls.find(([{ id }]) => id === layer)!;
+    const type = property.endsWith('color') ? 'color' : 'number';
+    const spec = { type } as StylePropertySpecification;
+    const { result, value } = createExpression(added.paint[property], type, spec);
+    if (result === 'error') throw new Error(value.map(({ message }) => message).join());
+    return value.evaluate({ zoom }, { type: 'Point', properties } as never);
+  };
+
+  it('keeps the dots soft, and only those of the lit trail strong', async () => {
+    await finishLoading();
+    const look = (properties: object) =>
+      ['circle-opacity', 'circle-blur'].map((property) => evaluate('dots', property, properties));
+    const inTrail = { color: '#fff', highlighted: false, dimmed: false };
+    const single = { highlighted: false, dimmed: false };
+
+    expect(look({ ...inTrail, highlighted: true })).toEqual([1, 0]);
+    expect(look(inTrail)).toEqual([0.8, 0.4]);
+    expect(look({ ...inTrail, dimmed: true })).toEqual([0.35, 0.4]);
+    expect(look(single)).toEqual([0.45, 0]);
+    expect(look({ ...single, dimmed: true })).toEqual([0.25, 0]);
+  });
+
   describe('the size of the lights', () => {
-    /** What the map calculates for a lit trail with this space and length, both in pixels. */
+    /** For a lit trail with this space and length, both in pixels. */
     const calculate = (layer: string, property: string, gap: number, span: number, zoom = 5) => {
-      const [added] = mapLibre.map.addLayer.mock.calls.find(([{ id }]) => id === layer)!;
-      const type = property.endsWith('color') ? 'color' : 'number';
-      const spec = { type } as StylePropertySpecification;
-      const { result, value } = createExpression(added.paint[property], type, spec);
-      if (result === 'error') throw new Error(value.map(({ message }) => message).join());
       const world = 512 * 2 ** zoom;
       const properties = { gap: gap / world, span: span / world, highlighted: true, color: '#fff' };
-      return value.evaluate({ zoom }, { type: 'Point', properties } as never);
+      return evaluate(layer, property, properties, zoom);
     };
     beforeEach(() => finishLoading());
 
@@ -455,7 +474,7 @@ describe('EditMap', () => {
       mapLibre.markers.map(({ element: { className, style }, at }) => [
         className,
         at?.[0],
-        ...['--size', '--color', '--opacity'].map((name) => style.getPropertyValue(name)),
+        ...['--size', '--core', '--color', '--opacity'].map((name) => style.getPropertyValue(name)),
       ]);
     beforeEach(async () => {
       isNew = () => false;
@@ -467,8 +486,8 @@ describe('EditMap', () => {
       await show([tbilisi, batumi], trailA);
       await show([]);
       expect(looks()).toEqual([
-        ['old-place', 44.8, '4px', '#f1e6c8', '0.45'],
-        ['old-place', 41.6, '8px', trailColor('A'), '1'],
+        ['old-place', 44.8, '4px', '100%', '#f1e6c8', '0.45'],
+        ['old-place', 41.6, '7px', '60%', trailColor('A'), '0.8'],
       ]);
 
       for (const { element } of [...mapLibre.markers]) {
