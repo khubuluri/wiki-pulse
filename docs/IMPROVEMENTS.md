@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Get over a short failure on opening](#get-over-a-short-failure-on-opening) | No trails within 24 seconds | The first after 10.7 seconds |
 | [Load ahead only for those who follow](#load-ahead-only-for-those-who-follow) | 6 of 10 notes without text | 0 of 10 |
 | [Take out only the pronunciation](#take-out-only-the-pronunciation) | 63 of 753 texts faulty | 0 found |
 | [Load the next places ahead](#load-the-next-places-ahead) | Up to 0.9 seconds for each text, or more than 8 | At once |
@@ -18,6 +19,16 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Get over a short failure on opening
+*30 December 2026*
+
+- **Problem:** sometimes the recent edits of one language, usually English, were missing after opening the app. If every language failed, the map started empty, although it said "Live".
+- **Cause:** after a failure, the app tried once more, but at once. If the connection was gone for a moment, the second try failed too, and the app gave up on that language.
+- **Fix:** it waits one second before the second try, and three more before a third. A normal opening needs no more requests than before.
+- **Result:** I made requests fail on purpose, with both versions side by side. When everything failed for 2 seconds, the old version showed no trails within 24 seconds, and the new one showed the first after 10.7. When only English failed for 2 seconds, the old version had 2,011 edits, and the new one 3,314. Without a failure, both took about 7 seconds. All these times are longer than usual, because two test browsers shared one computer.
+- **What I could not find out:** why the requests had failed in the first place. In six more openings, all 168 requests worked.
+- **What it does not solve:** if the requests fail for longer than about 4 seconds while the live feed works, the map still starts empty.
 
 ## Load ahead only for those who follow
 *29 December 2026*

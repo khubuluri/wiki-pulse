@@ -9,6 +9,7 @@ import { LANGUAGES } from '../models/language';
 import { RecentEditsService } from './recent-edits-service';
 
 const NOW = new Date('2026-12-23T12:00:00Z');
+const BROKEN = { status: 500, statusText: 'Server Error' };
 
 describe('RecentEditsService', () => {
   let service: RecentEditsService;
@@ -84,17 +85,47 @@ describe('RecentEditsService', () => {
     expect(requests.filter((request) => languageOf(request) === 'en')).toHaveLength(5);
   });
 
-  it('tries a failed language once more, then carries on without it', () => {
-    const requests = answerAll((request) =>
-      languageOf(request) === 'fr'
-        ? request.flush('Broken', { status: 500, statusText: 'Server Error' })
-        : request.flush(reply('Tbilisi', 1)),
-    );
+  it('waits before it tries a failed language again, then carries on without it', () => {
+    const answerFrench = () =>
+      answerAll((request) =>
+        languageOf(request) === 'fr'
+          ? request.flush('', BROKEN)
+          : request.flush(reply('Tbilisi', 1)),
+      ).map(languageOf);
 
-    expect(requests.filter((request) => languageOf(request) === 'fr')).toHaveLength(2);
+    expect(answerFrench()).toHaveLength(11);
+    vi.advanceTimersByTime(999);
+    expect(answerFrench()).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(answerFrench()).toEqual(['fr']);
+    vi.advanceTimersByTime(2_999);
+    expect(answerFrench()).toEqual([]);
+    expect(console.error).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(answerFrench()).toEqual(['fr']);
+    expect(console.error).toHaveBeenCalledExactlyOnceWith('Could not load recent edits in French');
+
+    vi.advanceTimersByTime(60_000);
+    expect(answerFrench()).toEqual([]);
     expect(service.edits()).toHaveLength(10);
     expect(ids()).not.toContain('fr:1');
-    expect(console.error).toHaveBeenCalledExactlyOnceWith('Could not load recent edits in French');
+  });
+
+  it('loads every language after a short failure of the connection', () => {
+    const next = vi.fn();
+    firstAnswerAt$.subscribe(next);
+    const lose = () => answerAll((request) => request.error(new ProgressEvent('error')));
+    lose();
+    vi.advanceTimersByTime(1_000);
+    lose();
+    vi.advanceTimersByTime(3_000);
+    answerAll((request) =>
+      request.flush({ ...reply('Tbilisi', 1), curtimestamp: '2026-12-23T12:00:04Z' }),
+    );
+
+    expect(service.edits()).toHaveLength(11);
+    expect(next).toHaveBeenCalledExactlyOnceWith(new Date('2026-12-23T12:00:04Z'));
+    expect(console.error).not.toHaveBeenCalled();
   });
 
   it('says when Wikipedia first answered, even to those who ask later', () => {
@@ -114,7 +145,10 @@ describe('RecentEditsService', () => {
     const next = vi.fn();
     const complete = vi.fn();
     firstAnswerAt$.subscribe({ next, complete });
-    answerAll((request) => request.flush('', { status: 500, statusText: 'Server Error' }));
+    for (const wait of [0, 1_000, 3_000]) {
+      vi.advanceTimersByTime(wait);
+      answerAll((request) => request.flush('', BROKEN));
+    }
 
     expect(next).not.toHaveBeenCalled();
     expect(complete).toHaveBeenCalledOnce();
