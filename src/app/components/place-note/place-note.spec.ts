@@ -144,11 +144,39 @@ describe('PlaceNote', () => {
       expect(text('h2')).toBe('Tbilisi');
       expect(text('.description')).toBe('capital of Georgia');
       expect(text('.text')).toBe('Tbilisi is a city.');
-      expect(text('.links a')).toBe('Read on Wikipedia');
-      expect(text('.links span')).toBe('edited in German 5 minutes ago');
-      expect(find<HTMLAnchorElement>('.links a')?.href).toBe(english.url);
+      expect(text('.edited')).toBe('edited in German 5 minutes ago');
       expect(find('.waiting')).toBeNull();
       expect(find('.other')).toBeNull();
+    });
+
+    const links = (selector: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(selector)].map(
+        (link) => [link.textContent?.trim(), link.href],
+      );
+
+    it('links to the shown article, and to the edited one if that is another', async () => {
+      await open(first);
+      await answer();
+      expect(links('.links a')).toEqual([
+        ['Read on Wikipedia', english.url],
+        ['Read in German', 'https://de.wikipedia.org/wiki/Tiflis'],
+      ]);
+
+      const url = 'https://de.wikipedia.org/wiki/Tiflis';
+      await answer({ language: 'de', title: 'Tiflis', url });
+      expect(links('.links a')).toEqual([['Read on Wikipedia', url]]);
+    });
+
+    it('names the licence of the text, but only if there is a text', async () => {
+      const licence = ['Text: CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'];
+      const photo = ['Photo: Jane Doe, CC BY 4.0', picture.pageUrl];
+      await open(first);
+      await answer({ picture });
+      expect(links('.credit a')).toEqual([licence, photo]);
+      await answer();
+      expect(links('.credit a')).toEqual([licence]);
+      await answer({ text: null, picture });
+      expect(links('.credit a')).toEqual([photo]);
     });
 
     it('says so when there is no English text', async () => {
@@ -176,11 +204,10 @@ describe('PlaceNote', () => {
 
       await answer({ picture });
       expect(find<HTMLImageElement>('img')?.src).toBe(picture.url);
-      expect(text('.credit')).toBe('Photo: Jane Doe, CC BY 4.0');
-      expect(find<HTMLAnchorElement>('.credit a')?.href).toBe(picture.pageUrl);
+      expect(text('.credit')).toBe('Text: CC BY-SA 4.0 · Photo: Jane Doe, CC BY 4.0');
 
       await answer({ picture: { ...picture, author: null } });
-      expect(text('.credit')).toBe('Photo: CC BY 4.0');
+      expect(text('.credit')).toBe('Text: CC BY-SA 4.0 · Photo: CC BY 4.0');
     });
 
     it('gives a photo its own shape, but never a very wide or tall one', async () => {
@@ -418,16 +445,50 @@ describe('PlaceNote', () => {
       expect(document.activeElement).toBe(article());
     });
 
-    it('has each new place read out once all of it is there, but not its age', async () => {
-      await show('keyboard');
-      const words = () => find('[aria-live=polite]')!;
-      const before = words();
-      expect(words().getAttribute('aria-busy')).toBe('true');
-      await answer();
-      expect(words()).toBe(before);
-      expect(words().getAttribute('aria-busy')).toBe('false');
-      expect(words().textContent).toContain('Tbilisi is a city.');
-      expect(words().textContent).not.toContain('minutes ago');
+    describe('says to screen readers', () => {
+      /** Everything that is announced, wherever it is in the note. */
+      const said = () =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll('[aria-live], [role=status]')]
+          .map(({ textContent }) => textContent.trim())
+          .join(' | ');
+
+      it('which place it is, but not the whole text, and only once it is there', async () => {
+        await open(first, 'A');
+        expect(said()).toBe('');
+        await answer({ picture: undefined });
+        expect(said()).toBe('Tbilisi, capital of Georgia, 1 of 3');
+        await answer({ picture });
+        expect(said()).toBe('Tbilisi, capital of Georgia, 1 of 3');
+
+        find('nav button:last-child')!.click();
+        await update();
+        expect(said()).toBe('');
+        await answer({ title: 'Gori', description: null });
+        expect(said()).toBe('Gori, 2 of 3');
+      });
+
+      it('nothing more when the trail grows, because somebody may be reading', async () => {
+        await open(first, 'A');
+        await answer();
+        const stops = [...trail.stops, { place: place('Poti'), time: start }];
+        trails.set([{ ...trail, stops }]);
+        await settle();
+        expect(text('.position')).toBe('1 of 4');
+        expect(said()).toBe('Tbilisi, capital of Georgia, 1 of 3');
+      });
+
+      it('no position outside a trail', async () => {
+        await open(first);
+        await answer();
+        expect(said()).toBe('Tbilisi, capital of Georgia');
+      });
+
+      it('that an article could not be loaded', async () => {
+        await open(first);
+        details.error(new Error('Failed to fetch'));
+        await settle();
+        expect(said()).toBe('Tiflis, the article could not be loaded');
+      });
     });
   });
 

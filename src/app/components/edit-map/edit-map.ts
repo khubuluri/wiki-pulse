@@ -47,9 +47,12 @@ const LIGHTS = ['light-1', 'light-2'] as const;
 type Light = (typeof LIGHTS)[number];
 type Dots = ReturnType<typeof toDots>;
 const SINGLE_EDIT_COLOR = '#f1e6c8';
-/** The radius in pixels and the opacity of a dot, also while another trail is lit. */
-const TRAIL_DOT = { radius: 4, normal: 1, behind: 0.35 };
-const SINGLE_DOT = { radius: 2, normal: 0.45, behind: 0.25 };
+/**
+ * The radius in pixels, how soft the edge is, and the opacity of a dot, also while another trail is
+ * lit. Only lights are strong.
+ */
+const TRAIL_DOT = { radius: 3.5, blur: 0.4, normal: 0.8, behind: 0.35 };
+const SINGLE_DOT = { radius: 2, blur: 0, normal: 0.45, behind: 0.25 };
 /** How close to a dot, in pixels, counts as pointing at it. A finger is less exact than a mouse. */
 const REACH = { mouse: 12, touch: 24 };
 /** How far the name of a place stays from the edges of the map, for about half of a long name. */
@@ -263,8 +266,9 @@ export class EditMap {
     for (const { geometry, properties } of missingFrom(after, before)) {
       const { color, dimmed } = properties;
       const element = addAnimated(map, geometry.coordinates, 'old-place');
-      const { radius, normal, behind } = color ? TRAIL_DOT : SINGLE_DOT;
+      const { radius, blur, normal, behind } = color ? TRAIL_DOT : SINGLE_DOT;
       element.style.setProperty('--size', `${radius * 2}px`);
+      element.style.setProperty('--core', `${(1 - blur) * 100}%`);
       element.style.setProperty('--color', color ?? SINGLE_EDIT_COLOR);
       element.style.setProperty('--opacity', `${dimmed ? behind : normal}`);
     }
@@ -626,8 +630,19 @@ function addLayers(map: MapLibreMap): void {
         TRAIL_DOT.radius,
         SINGLE_DOT.radius,
       ]),
+      // The highlighted trail stays as strong as it can be.
+      'circle-blur': [
+        'case',
+        ['get', 'highlighted'],
+        0,
+        ['has', 'color'],
+        TRAIL_DOT.blur,
+        SINGLE_DOT.blur,
+      ],
       'circle-opacity': [
         'case',
+        ['get', 'highlighted'],
+        1,
         ['get', 'dimmed'],
         ['case', ['has', 'color'], TRAIL_DOT.behind, SINGLE_DOT.behind],
         ['case', ['has', 'color'], TRAIL_DOT.normal, SINGLE_DOT.normal],

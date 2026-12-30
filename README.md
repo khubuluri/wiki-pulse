@@ -61,7 +61,7 @@ The recent edits and the live feed come from two sources, so a feed that connect
 
 ## Tests
 
-- **423 unit tests** with Vitest.
+- **More than 400 unit tests** with Vitest.
 - **13 end-to-end tests** with Playwright in Chrome, 11 also in WebKit, Safari's engine. A mock Wikipedia API and feed answer every request.
 - **Accessibility checks** with axe-core on desktop, on a phone and in landscape.
 - **Performance budgets** for bundle size, requests, map redraws and memory.
@@ -90,7 +90,7 @@ npm run e2e
 - The live feed uses about 4 MB a minute while the tab is visible.
 - Trails follow edits, so one person tidying many articles can look like a journey.
 - About a third of the trails are too small to see without zooming in.
-- Not checked yet: a real iPhone and a screen reader.
+- Checked with one screen reader only, Narrator on Windows. Not checked yet: a real iPhone.
 
 ## Credits
 

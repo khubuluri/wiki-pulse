@@ -26,6 +26,10 @@ test('goes through a trail with only the keyboard', async ({ app, page }) => {
 
   await page.keyboard.press('ArrowRight');
   await expect(heading).toHaveText('Hohe Brücke');
+  // Not the whole text, which would be too much at every step.
+  await expect(note.locator('[aria-live]')).toHaveText(
+    'Hohe Brücke, road bridge in Trondheim, 2 of 3',
+  );
   await page.keyboard.press('ArrowRight');
   await expect(position).toHaveText('3 of 3');
   await page.keyboard.press('ArrowLeft');

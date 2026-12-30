@@ -115,7 +115,8 @@ body {
     height: var(--size);
     margin: calc(var(--size) / -2);
     border-radius: 50%;
-    background: var(--color);
+    // The same soft edge as on the map.
+    background: radial-gradient(closest-side, var(--color) var(--core), transparent);
     animation: old-place 2s ease-in both;
     content: '';
   }
@@ -178,4 +179,14 @@ body {
     opacity: 0;
     transform: scale(0.35);
   }
+}
+
+// Only for screen readers.
+.only-read-out {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

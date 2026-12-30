@@ -9,3 +9,7 @@ export interface Article {
 export function articleKey({ language, title }: Article): string {
   return `${language}:${title}`;
 }
+
+export function articleUrl({ language, title }: Article): string {
+  return `https://${language}.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`;
+}

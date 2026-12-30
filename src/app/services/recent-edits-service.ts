@@ -11,6 +11,7 @@ import {
   retry,
   shareReplay,
   take,
+  timer,
 } from 'rxjs';
 import { articleKey } from '../models/article';
 import { LANGUAGES, LanguageCode } from '../models/language';
@@ -22,6 +23,8 @@ import { WikipediaClient } from './wikipedia-client';
 export const LOAD_MINUTES = 20;
 /** 20 minutes of English takes two or three pages. This stops a wrong clock from loading hours. */
 const MAX_PAGES = 5;
+/** The waits before trying a language again. Right after a failure, the connection is often still gone. */
+const RETRY_MS = [1_000, 3_000];
 
 interface Loaded {
   readonly answeredAt: Date | null;
@@ -89,7 +92,9 @@ export class RecentEditsService {
     const request = (next: Record<string, string> = {}) =>
       this.wikipedia
         .get<RecentChangesResponse>(`${language}.wikipedia.org`, { ...params, ...next })
-        .pipe(retry(1));
+        .pipe(
+          retry({ count: RETRY_MS.length, delay: (_, failures) => timer(RETRY_MS[failures - 1]) }),
+        );
 
     return request().pipe(
       expand((response, index) =>

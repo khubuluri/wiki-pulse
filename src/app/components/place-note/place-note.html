@@ -43,9 +43,11 @@
     </nav>
   }
   <button type="button" class="close" aria-label="Close" (click)="highlight.stepBack()">×</button>
+  <!-- Screen readers say which place it is. The whole text would be too much at every step, but
+       whoever wants it can read on in the note. -->
+  <p class="only-read-out" aria-live="polite">{{ announcement() }}</p>
   <div #rest class="rest">
-    <!-- Screen readers read out each new place, once all of it is there. -->
-    <div class="words" aria-live="polite" [attr.aria-busy]="details.isLoading()">
+    <div class="words">
       @if (details.error()) {
         <h2 id="place-title" [lang]="place().language">{{ place().title }}</h2>
         <p class="coordinates">{{ coordinates() }}</p>
@@ -88,13 +90,28 @@
       }
       <p class="links">
         <a target="_blank" rel="noopener" [href]="details.url">Read on Wikipedia</a>
-        <span>{{ edited() }}</span>
-      </p>
-      @if (details.picture; as picture) {
-        <p class="credit">
-          <a target="_blank" rel="noopener" [href]="picture.pageUrl"
-            >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
+        @if (original(); as original) {
+          <a target="_blank" rel="noopener" [href]="original.url"
+            >Read in {{ original.language }}</a
           >
+        }
+      </p>
+      <p class="edited">{{ edited() }}</p>
+      @if (details.text || details.picture) {
+        <p class="credit">
+          @if (details.text) {
+            <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-sa/4.0/"
+              >Text: CC BY-SA 4.0</a
+            >
+          }
+          @if (details.picture; as picture) {
+            @if (details.text) {
+              ·
+            }
+            <a target="_blank" rel="noopener" [href]="picture.pageUrl"
+              >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
+            >
+          }
         </p>
       }
     }

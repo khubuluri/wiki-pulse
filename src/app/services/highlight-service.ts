@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { map, of, switchMap, timer } from 'rxjs';
-import { LanguageCode } from '../models/language';
+import { Article } from '../models/article';
 import { Place } from '../models/place';
 import { Kept, TrailService } from './trail-service';
 
@@ -11,9 +11,9 @@ const KEEP_MS = 60_000;
 /** The place whose note is open. */
 export interface OpenedPlace {
   readonly place: Place;
-  /** When it was last edited, and in which language. */
+  /** When it was last edited, and which of its articles, as each language has its own. */
   readonly time: Date;
-  readonly language: LanguageCode;
+  readonly article: Article;
   /** Only in a trail. */
   readonly editor?: string;
 }
@@ -73,7 +73,7 @@ export class HighlightService {
     const stop = this.find(editor)?.stops.find((stop) => stop.place.id === place.id);
     // The edits of an old trail may already be forgotten.
     const time = last?.time ?? stop?.time ?? this.trailService.now();
-    this.opened.set({ place, time, language: (last?.place ?? place).language, editor });
+    this.opened.set({ place, time, article: last?.place ?? place, editor });
   }
 
   /** Opens the first place of the chosen trail. */
