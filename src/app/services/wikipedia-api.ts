@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { articleKey } from '../models/article';
+import { articleKey, articleUrl } from '../models/article';
 import { LanguageCode } from '../models/language';
 import { Place } from '../models/place';
 import { WikiEdit } from '../models/wiki-edit';
@@ -77,7 +77,7 @@ export function toEdits(response: RecentChangesResponse, language: LanguageCode)
     editor: user ? privateEditorId(user) : null,
     language,
     title,
-    url: `https://${language}.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`,
+    url: articleUrl({ language, title }),
     time: new Date(timestamp),
   }));
 }

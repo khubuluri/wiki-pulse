@@ -68,14 +68,20 @@ describe('HighlightService', () => {
 
     it('knows the newest edit of its place, which can be in another language', () => {
       const time = new Date('2026-12-28T09:00:00Z');
-      lastEdit.mockReturnValue({ place: { ...tbilisi, language: 'de' }, time });
+      const tiflis: Place = { ...tbilisi, language: 'de', title: 'Tiflis' };
+      lastEdit.mockReturnValue({ place: tiflis, time });
       service.open(tbilisi);
-      expect(service.opened()).toEqual({ place: tbilisi, time, language: 'de', editor: undefined });
+      expect(service.opened()).toEqual({
+        place: tbilisi,
+        time,
+        article: tiflis,
+        editor: undefined,
+      });
 
       // It may already be forgotten.
       lastEdit.mockReturnValue(undefined);
       service.open(tbilisi);
-      expect(service.opened()).toMatchObject({ time: now, language: 'en' });
+      expect(service.opened()).toMatchObject({ time: now, article: tbilisi });
     });
 
     it('knows the time of a place in an old trail, whose edits are forgotten', () => {

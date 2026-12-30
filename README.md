@@ -61,7 +61,7 @@ The recent edits and the live feed come from two sources, so a feed that connect
 
 ## Tests
 
-- **423 unit tests** with Vitest.
+- **More than 400 unit tests** with Vitest.
 - **13 end-to-end tests** with Playwright in Chrome, 11 also in WebKit, Safari's engine. A mock Wikipedia API and feed answer every request.
 - **Accessibility checks** with axe-core on desktop, on a phone and in landscape.
 - **Performance budgets** for bundle size, requests, map redraws and memory.

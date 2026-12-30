@@ -144,11 +144,39 @@ describe('PlaceNote', () => {
       expect(text('h2')).toBe('Tbilisi');
       expect(text('.description')).toBe('capital of Georgia');
       expect(text('.text')).toBe('Tbilisi is a city.');
-      expect(text('.links a')).toBe('Read on Wikipedia');
-      expect(text('.links span')).toBe('edited in German 5 minutes ago');
-      expect(find<HTMLAnchorElement>('.links a')?.href).toBe(english.url);
+      expect(text('.edited')).toBe('edited in German 5 minutes ago');
       expect(find('.waiting')).toBeNull();
       expect(find('.other')).toBeNull();
+    });
+
+    const links = (selector: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(selector)].map(
+        (link) => [link.textContent?.trim(), link.href],
+      );
+
+    it('links to the shown article, and to the edited one if that is another', async () => {
+      await open(first);
+      await answer();
+      expect(links('.links a')).toEqual([
+        ['Read on Wikipedia', english.url],
+        ['Read in German', 'https://de.wikipedia.org/wiki/Tiflis'],
+      ]);
+
+      const url = 'https://de.wikipedia.org/wiki/Tiflis';
+      await answer({ language: 'de', title: 'Tiflis', url });
+      expect(links('.links a')).toEqual([['Read on Wikipedia', url]]);
+    });
+
+    it('names the licence of the text, but only if there is a text', async () => {
+      const licence = ['Text: CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'];
+      const photo = ['Photo: Jane Doe, CC BY 4.0', picture.pageUrl];
+      await open(first);
+      await answer({ picture });
+      expect(links('.credit a')).toEqual([licence, photo]);
+      await answer();
+      expect(links('.credit a')).toEqual([licence]);
+      await answer({ text: null, picture });
+      expect(links('.credit a')).toEqual([photo]);
     });
 
     it('says so when there is no English text', async () => {
@@ -176,11 +204,10 @@ describe('PlaceNote', () => {
 
       await answer({ picture });
       expect(find<HTMLImageElement>('img')?.src).toBe(picture.url);
-      expect(text('.credit')).toBe('Photo: Jane Doe, CC BY 4.0');
-      expect(find<HTMLAnchorElement>('.credit a')?.href).toBe(picture.pageUrl);
+      expect(text('.credit')).toBe('Text: CC BY-SA 4.0 · Photo: Jane Doe, CC BY 4.0');
 
       await answer({ picture: { ...picture, author: null } });
-      expect(text('.credit')).toBe('Photo: CC BY 4.0');
+      expect(text('.credit')).toBe('Text: CC BY-SA 4.0 · Photo: CC BY 4.0');
     });
 
     it('gives a photo its own shape, but never a very wide or tall one', async () => {

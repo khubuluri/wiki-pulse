@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, concat, map, of, retry, shareReplay, switchMap } from 'rxjs';
+import { articleUrl } from '../models/article';
 import { LanguageCode } from '../models/language';
 import { Place } from '../models/place';
 import { PlaceDetails } from '../models/place-details';
@@ -112,7 +113,7 @@ export class PlaceDetailsService {
     description: string | null,
   ): Observable<PlaceDetails> {
     const { title, text, language } = shown;
-    const url = `https://${language}.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`;
+    const url = articleUrl(shown);
     const details = { title, description, text, language, url };
     const source = [shown, edited].find(({ picture }) => picture);
     const file = source?.file;

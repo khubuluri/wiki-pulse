@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { articleUrl } from '../../models/article';
 import { LANGUAGES } from '../../models/language';
 import { Picture } from '../../models/place-details';
 import { HighlightService, OpenedPlace } from '../../services/highlight-service';
@@ -53,8 +54,15 @@ export class PlaceNote {
   });
   protected readonly coordinates = computed(() => toCoordinates(this.place()));
   protected readonly edited = computed(() => {
-    const { language, time } = this.opened();
-    return `edited in ${LANGUAGES[language]} ${toTimeAgo(time, this.now())}`;
+    const { article, time } = this.opened();
+    return `edited in ${LANGUAGES[article.language]} ${toTimeAgo(time, this.now())}`;
+  });
+  /** The edited article, if the note shows the one in another language. */
+  protected readonly original = computed(() => {
+    const { article } = this.opened();
+    if (!this.details.hasValue() || this.details.value().language === article.language)
+      return undefined;
+    return { language: LANGUAGES[article.language], url: articleUrl(article) };
   });
 
   private readonly stops = computed(

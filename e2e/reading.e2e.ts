@@ -18,6 +18,9 @@ test('reads a trail from the first place to the last', async ({ app }) => {
   await expect(
     note.getByRole('link', { name: 'Photo: Jane Photographer, CC BY 4.0' }),
   ).toBeVisible();
+  await expect(note.getByRole('link', { name: 'Text: CC BY-SA 4.0' })).toBeVisible();
+  // The edited article is the one it shows.
+  await expect(note.getByRole('link', { name: 'Read in' })).toBeHidden();
   await expect(position).toHaveText('1 of 3');
 
   await next.click();
@@ -30,6 +33,10 @@ test('reads a trail from the first place to the last', async ({ app }) => {
   await expect(note.getByRole('heading')).toHaveText('Old Bridge');
   await expect(note).toContainText('Old Bridge is another invented bridge.');
   await expect(note).toContainText('edited in German');
+  await expect(note.getByRole('link', { name: 'Read in German' })).toHaveAttribute(
+    'href',
+    `https://de.wikipedia.org/wiki/${encodeURIComponent('Alte_Brücke')}`,
+  );
   await expect(position).toHaveText('3 of 3');
   await expect(next).toHaveAttribute('aria-disabled', 'true');
 

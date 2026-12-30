@@ -88,13 +88,28 @@
       }
       <p class="links">
         <a target="_blank" rel="noopener" [href]="details.url">Read on Wikipedia</a>
-        <span>{{ edited() }}</span>
-      </p>
-      @if (details.picture; as picture) {
-        <p class="credit">
-          <a target="_blank" rel="noopener" [href]="picture.pageUrl"
-            >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
+        @if (original(); as original) {
+          <a target="_blank" rel="noopener" [href]="original.url"
+            >Read in {{ original.language }}</a
           >
+        }
+      </p>
+      <p class="edited">{{ edited() }}</p>
+      @if (details.text || details.picture) {
+        <p class="credit">
+          @if (details.text) {
+            <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-sa/4.0/"
+              >Text: CC BY-SA 4.0</a
+            >
+          }
+          @if (details.picture; as picture) {
+            @if (details.text) {
+              ·
+            }
+            <a target="_blank" rel="noopener" [href]="picture.pageUrl"
+              >Photo: {{ picture.author ? picture.author + ', ' : '' }}{{ picture.licence }}</a
+            >
+          }
         </p>
       }
     }
