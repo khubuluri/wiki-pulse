@@ -4,6 +4,7 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 
 | Improvement | Before | After |
 |---|---|---|
+| [Show places edited in Georgian](#show-places-edited-in-georgian) | No dots or trails | A trail of 73 places |
 | [Say less to screen readers](#say-less-to-screen-readers) | 239 characters at each place | 60 |
 | [Get over a short failure on opening](#get-over-a-short-failure-on-opening) | No trails within 24 seconds | The first after 10.7 seconds |
 | [Load ahead only for those who follow](#load-ahead-only-for-those-who-follow) | 6 of 10 notes without text | 0 of 10 |
@@ -20,6 +21,15 @@ Problems found while building Wiki Pulse, how they were fixed, and what changed.
 | [Join the live feed without a gap](#join-the-live-feed-without-a-gap) | 17 of 145 edits missed | 0 missed |
 | [Check places with Wikidata](#check-places-with-wikidata) | 25 of 232 dots were not places | Left out |
 | [Load the last 20 minutes on opening](#load-the-last-20-minutes-on-opening) | Nearly 3 minutes to the first trail | About 4 seconds |
+
+## Show places edited in Georgian
+*30 December 2026*
+
+- **Problem:** the app follows Georgian Wikipedia, but no place edited there ever appeared on the map. Nothing reported an error, so I only noticed it when I looked for a trail through Georgia.
+- **Cause:** the app asks each Wikipedia for the coordinates of its articles. The Georgian one shows them on the page, but its API gives none: within 10 km of Tbilisi, it knows 0 articles, and the English one 173.
+- **Fix:** every place is checked with Wikidata anyway, and that answer has coordinates too. For Georgian articles, the app now uses those.
+- **Result:** I replayed the Georgian edits of one evening in both versions. The old one showed no trail from them, and the new one a trail of 73 places, for 28 requests on opening instead of 25. With the few Georgian edits of a normal moment, both needed 34.
+- **What it does not solve:** without coordinates in the article, there is only one check instead of two. Of 300 recently edited Georgian articles, 92 would get a dot, and 7 of those are not places: five conferences, a battle and a football club.
 
 ## Say less to screen readers
 *30 December 2026*
